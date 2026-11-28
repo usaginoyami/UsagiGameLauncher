@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -29,14 +30,111 @@ KEEP_BACKUPS = 5
 BACKUP_DIR = "_backups"
 
 
+def _is_link_or_junction(path: Path) -> bool:
+    """Detecta links e junctions sem seguir o destino."""
+    path = Path(path)
+    try:
+        if path.is_symlink():
+            return True
+        is_junction = getattr(path, "is_junction", None)
+        return bool(is_junction()) if callable(is_junction) else False
+    except OSError:
+        return True
+
+
+def _regular_file_stat(path: Path):
+    """Retorna lstat apenas para arquivos regulares; links e arquivos especiais são ignorados."""
+    try:
+        info = Path(path).lstat()
+    except OSError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or _is_link_or_junction(path):
+        return None
+    # No Windows, arquivos com atributo reparse point não devem ser seguidos.
+    attrs = getattr(info, "st_file_attributes", 0)
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    if attrs & reparse:
+        return None
+    return info
+
+
 def _walk(folder: Path):
-    for dirpath, dirnames, filenames in os.walk(folder):
-        # nunca entra em links simbólicos: um link poderia apontar para fora da pasta do jogo
-        dirnames[:] = [d for d in dirnames if not (Path(dirpath) / d).is_symlink()]
+    """Percorre apenas diretórios reais e produz apenas arquivos regulares."""
+    folder = Path(folder)
+    if _is_link_or_junction(folder):
+        return
+    for dirpath, dirnames, filenames in os.walk(folder, followlinks=False):
+        base = Path(dirpath)
+        kept = []
+        for name in dirnames:
+            child = base / name
+            try:
+                if child.is_dir() and not _is_link_or_junction(child):
+                    kept.append(name)
+            except OSError:
+                continue
+        dirnames[:] = kept
         for name in filenames:
-            p = Path(dirpath) / name
-            if not p.is_symlink():
+            p = base / name
+            if _regular_file_stat(p) is not None:
                 yield p
+
+
+def _write_file_to_zip(z: zipfile.ZipFile, source: Path, arcname: str) -> int:
+    """Escreve um arquivo regular sem reabrir links simbólicos; retorna bytes copiados."""
+    source = Path(source)
+    before = _regular_file_stat(source)
+    if before is None:
+        raise OSError(f"Arquivo não regular ou link: {source}")
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(source, flags)
+    try:
+        opened = os.fstat(fd)
+        if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+            raise OSError(f"Arquivo mudou durante o backup: {source}")
+        info = zipfile.ZipInfo(arcname, date_time=datetime.fromtimestamp(opened.st_mtime).timetuple()[:6])
+        info.compress_type = z.compression
+        info.external_attr = (stat.S_IFREG | (opened.st_mode & 0o777)) << 16
+        copied = 0
+        with os.fdopen(fd, "rb", closefd=False) as src, z.open(info, "w") as dst:
+            while chunk := src.read(1024 * 1024):
+                dst.write(chunk)
+                copied += len(chunk)
+        if copied != opened.st_size:
+            raise OSError(f"Arquivo mudou durante o backup: {source}")
+        return copied
+    finally:
+        os.close(fd)
+
+
+def _copy_regular_file(source: Path, dest: Path) -> bool:
+    """Copia sem seguir links de origem ou destino e sem sobrescrever arquivo existente."""
+    source, dest = Path(source), Path(dest)
+    before = _regular_file_stat(source)
+    if before is None or _is_link_or_junction(dest) or dest.exists():
+        return False
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(source, flags)
+    try:
+        opened = os.fstat(fd)
+        if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+            return False
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        # Criação exclusiva impede sobrescrita e evita seguir um link criado no destino.
+        out_fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
+        try:
+            with os.fdopen(fd, "rb", closefd=False) as src, os.fdopen(out_fd, "wb") as out:
+                shutil.copyfileobj(src, out, 1024 * 1024)
+            shutil.copystat(source, dest, follow_symlinks=False)
+            return True
+        except BaseException:
+            try:
+                dest.unlink()
+            except OSError:
+                pass
+            raise
+    finally:
+        os.close(fd)
 
 
 def classify(rel: Path) -> str | None:
@@ -66,10 +164,10 @@ def collect(folder: Path) -> dict[str, list[Path]]:
         kind = classify(rel)
         if not kind:
             continue
-        try:
-            size = p.stat().st_size
-        except OSError:
+        info = _regular_file_stat(p)
+        if info is None:
             continue
+        size = info.st_size
         if size > MAX_FILE or total + size > MAX_TOTAL:
             continue
         total += size
@@ -91,7 +189,10 @@ def make_backup(old_folder: Path, backups_dir: Path, label: str) -> Path | None:
     tmp = dest.with_suffix(".tmp")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in rels:
-            z.write(Path(old_folder) / rel, rel.as_posix())
+            try:
+                _write_file_to_zip(z, Path(old_folder) / rel, rel.as_posix())
+            except OSError:
+                continue
     os.replace(tmp, dest)
     prune(backups_dir)
     return dest
@@ -116,13 +217,19 @@ def carry_forward(old_folder: Path, new_folder: Path) -> int:
         dest = new_folder / rel
         try:
             dest.resolve().relative_to(new_folder.resolve())
-        except ValueError:
+            current = new_folder
+            unsafe = False
+            for part in rel.parts[:-1]:
+                current = current / part
+                if _is_link_or_junction(current):
+                    unsafe = True
+                    break
+            if unsafe or _is_link_or_junction(dest):
+                continue
+            if _copy_regular_file(old_folder / rel, dest):
+                n += 1
+        except (OSError, ValueError):
             continue
-        if dest.exists():
-            continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(old_folder / rel, dest)
-        n += 1
     return n
 
 
@@ -265,10 +372,11 @@ def make_manual_backup(folder: Path, dest: Path, full: bool, progress=None, canc
                           "Use “O jogo inteiro” se quiser guardar tudo.")
     sizes = {}
     for rel in rels:
-        try:
-            sizes[rel] = (folder / rel).stat().st_size
-        except OSError:
+        info = _regular_file_stat(folder / rel)
+        if info is None:
             sizes[rel] = 0
+        else:
+            sizes[rel] = info.st_size
     total = sum(sizes.values())
     _check_dest(folder, dest, total)
     tmp = dest.with_name(dest.name + ".part")
@@ -279,11 +387,11 @@ def make_manual_backup(folder: Path, dest: Path, full: bool, progress=None, canc
                 if cancel is not None and cancel.is_set():
                     raise BackupError("Backup cancelado.")
                 try:
-                    z.write(folder / rel, rel.as_posix())
+                    copied = _write_file_to_zip(z, folder / rel, rel.as_posix())
                 except OSError:
-                    continue  # arquivo sumiu ou está em uso: segue com o resto
+                    continue  # arquivo sumiu, virou link ou está em uso: segue com o resto
                 n += 1
-                done += sizes[rel]
+                done += copied
                 if progress:
                     progress("Compactando", done, total)
         os.replace(tmp, dest)
