@@ -182,6 +182,65 @@ class Backup(unittest.TestCase):
         self.assertEqual(backup.restore(evil, target), 1)
         self.assertFalse((self.tmp / "escape.txt").exists())
 
+    def test_restore_rejects_windows_and_backslash_traversal(self):
+        evil = self.tmp / "paths.zip"
+        with zipfile.ZipFile(evil, "w") as z:
+            z.writestr(r"..\\..\\escape.txt", b"bad")
+            z.writestr(r"C:\\Windows\\evil.txt", b"bad")
+            z.writestr("/absolute.txt", b"bad")
+            z.writestr("safe/ok.txt", b"good")
+        target = self.tmp / "safe-restore"
+        self.assertEqual(backup.restore(evil, target), 1)
+        self.assertEqual((target / "safe" / "ok.txt").read_bytes(), b"good")
+        self.assertFalse((self.tmp / "escape.txt").exists())
+
+    def test_restore_does_not_follow_existing_symlink(self):
+        outside = self.tmp / "outside-restore"
+        outside.mkdir()
+        target = self.tmp / "linked-restore"
+        target.mkdir()
+        try:
+            (target / "pivot").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        evil = self.tmp / "symlink.zip"
+        with zipfile.ZipFile(evil, "w") as z:
+            z.writestr("pivot/owned.txt", b"bad")
+            z.writestr("safe.txt", b"good")
+        self.assertEqual(backup.restore(evil, target), 1)
+        self.assertFalse((outside / "owned.txt").exists())
+        self.assertEqual((target / "safe.txt").read_bytes(), b"good")
+
+    def test_restore_rejects_zip_symlink_entries(self):
+        evil = self.tmp / "symlink-entry.zip"
+        with zipfile.ZipFile(evil, "w") as z:
+            info = zipfile.ZipInfo("link")
+            info.create_system = 3
+            info.external_attr = 0o120777 << 16
+            z.writestr(info, "outside")
+            z.writestr("safe.txt", b"good")
+        target = self.tmp / "symlink-entry-target"
+        self.assertEqual(backup.restore(evil, target), 1)
+        self.assertFalse((target / "link").exists())
+
+    def test_restore_limits_unpacked_size(self):
+        from unittest.mock import patch
+        evil = self.tmp / "oversized-restore.zip"
+        with zipfile.ZipFile(evil, "w") as z:
+            z.writestr("large.bin", b"x" * 16)
+        with patch("usagi_launcher.backup.MAX_RESTORE_TOTAL_BYTES", 10):
+            with self.assertRaises(backup.BackupError):
+                backup.restore(evil, self.tmp / "oversized-target")
+        self.assertFalse((self.tmp / "oversized-target" / "large.bin").exists())
+
+    def test_restore_rejects_duplicate_paths(self):
+        evil = self.tmp / "duplicate-restore.zip"
+        with zipfile.ZipFile(evil, "w") as z:
+            z.writestr("same.txt", b"one")
+            z.writestr("same.txt", b"two")
+        with self.assertRaises(backup.BackupError):
+            backup.restore(evil, self.tmp / "duplicate-target")
+
     def test_prune_keeps_five(self):
         d = self.tmp / "p"
         d.mkdir()
