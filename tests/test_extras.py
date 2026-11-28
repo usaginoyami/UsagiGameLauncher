@@ -261,6 +261,57 @@ class Backup(unittest.TestCase):
         rels = [str(p) for p in backup.collect(self.old)["save"]]
         self.assertFalse(any("secret" in r for r in rels))
 
+    def test_backup_creation_ignores_symlink_files_and_directories(self):
+        outside = self.tmp / "outside-files"
+        outside.mkdir()
+        (outside / "secret.sav").write_bytes(b"secret")
+        try:
+            (self.old / "saves" / "linked.sav").symlink_to(outside / "secret.sav")
+            (self.old / "linked-dir").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        z = backup.make_backup(self.old, self.tmp / "safe-backups", "v1")
+        names = set(zipfile.ZipFile(z).namelist())
+        self.assertNotIn("saves/linked.sav", names)
+        self.assertFalse(any("linked-dir" in name for name in names))
+        self.assertNotIn(b"secret", zipfile.ZipFile(z).read("saves/slot1.sav"))
+
+    def test_manual_full_backup_ignores_symlink_files(self):
+        outside = self.tmp / "manual-outside"
+        outside.mkdir()
+        (outside / "secret.bin").write_bytes(b"secret")
+        try:
+            (self.old / "linked.bin").symlink_to(outside / "secret.bin")
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        dest, _ = backup.make_manual_backup(self.old, self.tmp / "safe-full.zip", full=True)
+        names = set(zipfile.ZipFile(dest).namelist())
+        self.assertNotIn("linked.bin", names)
+
+    def test_carry_forward_does_not_follow_destination_symlink(self):
+        outside = self.tmp / "carry-outside"
+        outside.mkdir()
+        new = self.tmp / "Game" / "v2"
+        new.mkdir(parents=True)
+        try:
+            (new / "saves").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        self.assertEqual(backup.carry_forward(self.old, new), 1)
+        self.assertFalse((outside / "slot1.sav").exists())
+        self.assertTrue((new / "a.srm").is_file())
+
+    def test_walk_ignores_non_regular_files(self):
+        fifo = self.tmp / "pipe.sav"
+        if not hasattr(__import__("os"), "mkfifo"):
+            self.skipTest("FIFO indisponível")
+        try:
+            __import__("os").mkfifo(fifo)
+        except OSError:
+            self.skipTest("não foi possível criar FIFO")
+        rels = [str(p) for p in backup.collect(self.old)["save"]]
+        self.assertNotIn("pipe.sav", rels)
+
 
 class ManualBackup(unittest.TestCase):
     def setUp(self):
