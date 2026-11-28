@@ -40,6 +40,31 @@ class SevenZipExtraction(unittest.TestCase):
                 installer.safe_extract_7z(self.archive, dest)
         self.assertFalse((dest / "game.bin").exists())
 
+    def test_maps_py7zr_runtime_bomb_error_to_install_error(self):
+        bomb_error = type("DecompressionBombError", (Exception,), {})
+
+        class FakeArchive:
+            def __init__(self, *args, **kwargs):
+                self.limit = kwargs.get("max_extract_size")
+            def __enter__(self):
+                self.assert_limit = self.limit
+                return self
+            def __exit__(self, *args):
+                return False
+            def list(self):
+                return [types.SimpleNamespace(filename="game.bin", is_directory=False,
+                                               is_file=True, is_symlink=False,
+                                               is_junction=False, uncompressed=1)]
+            def extractall(self, **kwargs):
+                self.assert_limit_value = self.limit
+                raise bomb_error("runtime size exceeded")
+
+        fake = types.SimpleNamespace(SevenZipFile=FakeArchive, DecompressionBombError=bomb_error)
+        with patch.dict("sys.modules", {"py7zr": fake}):
+            with patch.object(installer, "MAX_UNPACKED_BYTES", 10):
+                with self.assertRaises(InstallError):
+                    installer.safe_extract_7z(self.archive, self.tmp / "runtime-limit")
+
     def test_cancelled_before_extraction(self):
         self._archive_with()
         event = threading.Event()
