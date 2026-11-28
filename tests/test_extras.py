@@ -347,6 +347,12 @@ class SelfUpdate(unittest.TestCase):
         self.assertIn('tasklist /FI "PID eq 4242"', bat)
         self.assertIn("xcopy", bat)
         self.assertIn(":restore_backup", bat)
+        self.assertIn('if exist "%DST%" goto restore_failed', bat)
+        self.assertIn(":restore_failed", bat)
+        self.assertIn('rmdir /S /Q "%DST%"', bat)
+        self.assertIn('"%BAK%\\RESTORE_FAILED.txt"', bat)
+        cleanup = bat.split(":cleanup", 1)[1]
+        self.assertNotIn('rmdir /S /Q "%BAK%"', cleanup)
         self.assertIn(":backup_failed", bat)
         self.assertIn("UsagiGameLauncher.exe", bat)
         self.assertIn("\r\n", bat)
