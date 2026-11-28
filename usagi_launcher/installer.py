@@ -108,8 +108,12 @@ def _validated_member_path(dest: Path, raw_name: str, archive_label: str) -> tup
     current = dest
     for part in clean.split("/"):
         current = current / part
-        if current.is_symlink():
-            raise InstallError(f"Destino contém link simbólico: {current}")
+        is_link = current.is_symlink()
+        is_junction = getattr(current, "is_junction", None)
+        if not is_link and callable(is_junction):
+            is_link = is_junction()
+        if is_link:
+            raise InstallError(f"Destino contém link ou junction: {current}")
     return target, is_dir
 
 
