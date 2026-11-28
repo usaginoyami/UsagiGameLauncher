@@ -351,7 +351,8 @@ class SelfUpdate(unittest.TestCase):
         self.assertIn(":restore_failed", bat)
         self.assertIn('rmdir /S /Q "%DST%"', bat)
         self.assertIn('"%BAK%\\RESTORE_FAILED.txt"', bat)
-        self.assertNotIn('rmdir /S /Q "%BAK%" >nul 2>&1\r\n        "(goto)', bat)
+        cleanup = bat.split(":cleanup", 1)[1]
+        self.assertNotIn('rmdir /S /Q "%BAK%"', cleanup)
         self.assertIn(":backup_failed", bat)
         self.assertIn("UsagiGameLauncher.exe", bat)
         self.assertIn("\r\n", bat)
