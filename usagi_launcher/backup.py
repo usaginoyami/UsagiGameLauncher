@@ -210,7 +210,8 @@ def prune(backups_dir: Path, keep: int = KEEP_BACKUPS) -> None:
 def carry_forward(old_folder: Path, new_folder: Path) -> int:
     """Copia os saves da versão antiga para a nova sem sobrescrever. Devolve quantos copiou."""
     old_folder, new_folder = Path(old_folder), Path(new_folder)
-    if not old_folder.is_dir() or old_folder.resolve() == new_folder.resolve():
+    if (not old_folder.is_dir() or _is_link_or_junction(old_folder)
+            or _is_link_or_junction(new_folder) or old_folder.resolve() == new_folder.resolve()):
         return 0
     n = 0
     for rel in collect(old_folder)["save"]:
