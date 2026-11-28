@@ -67,7 +67,9 @@ def download_update(client: GitHubClient, asset: Asset, work_dir: Path,
     client.download(asset.url, archive, (lambda d, t: progress("Baixando", d, t)) if progress else None,
                     cancel, asset.size)
     expected = installer.parse_digest(asset.digest)
-    if expected and installer.sha256_file(archive, cancel) != expected:
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise InstallError("A atualização não publicou um SHA-256 válido. Download recusado.")
+    if installer.sha256_file(archive, cancel) != expected:
         raise InstallError("O SHA-256 da atualização não confere. Nada foi alterado.")
     out = work_dir / "novo"
     out.mkdir()
@@ -79,7 +81,7 @@ def download_update(client: GitHubClient, asset: Asset, work_dir: Path,
 
 
 def build_updater_script(new_dir: Path, app_dir: Path, pid: int) -> str:
-    """Script .bat: espera o launcher fechar, copia por cima, reabre e limpa."""
+    """Script .bat: espera o launcher fechar, faz backup, atualiza e restaura se falhar."""
     new_dir, app_dir = Path(new_dir), Path(app_dir)
     exe = app_dir / edition.exe_name()
     return "\r\n".join([
@@ -88,6 +90,7 @@ def build_updater_script(new_dir: Path, app_dir: Path, pid: int) -> str:
         "setlocal",
         f'set "SRC={new_dir}"',
         f'set "DST={app_dir}"',
+        f'set "BAK={new_dir.parent / "backup"}"',
         ":wait",
         f'tasklist /FI "PID eq {pid}" 2>nul | find "{pid}" >nul',
         "if not errorlevel 1 (",
