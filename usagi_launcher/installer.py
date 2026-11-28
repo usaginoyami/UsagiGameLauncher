@@ -188,6 +188,7 @@ def safe_extract_7z(archive: Path, dest: Path, progress: Callable[[int, int], No
         with py7zr.SevenZipFile(archive, max_extract_size=MAX_UNPACKED_BYTES) as z:
             infos = z.list()
             entries: list[tuple[str, int]] = []
+            validated_entries: list[tuple[str, int, Path, bool]] = []
             path_types: dict[str, bool] = {}
             for info in infos:
                 name = str(getattr(info, "filename", "") or "")
@@ -204,6 +205,7 @@ def safe_extract_7z(archive: Path, dest: Path, progress: Callable[[int, int], No
                 target, _ = _validated_member_path(dest, name, "7z", is_dir_hint=is_dir)
                 key = target.relative_to(dest).as_posix().casefold()
                 path_types[key] = is_dir
+                validated_entries.append((name, size, target, is_dir))
                 if target.exists():
                     if is_dir and target.is_dir() and not target.is_symlink():
                         pass
@@ -229,10 +231,7 @@ def safe_extract_7z(archive: Path, dest: Path, progress: Callable[[int, int], No
             # Confere o conteúdo efetivamente gravado; o limite max_extract_size do
             # py7zr também interrompe a descompressão assim que o teto é ultrapassado.
             actual_total = 0
-            for name, expected_size in entries:
-                target, is_dir = _validated_member_path(dest, name, "7z", is_dir_hint=path_types[
-                    _validated_member_path(dest, name, "7z", is_dir_hint=None)[0].relative_to(dest).as_posix().casefold()
-                ])
+            for name, expected_size, target, is_dir in validated_entries:
                 if is_dir:
                     continue
                 try:
