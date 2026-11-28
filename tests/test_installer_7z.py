@@ -1,0 +1,98 @@
+"""Testes de segurança da extração 7z."""
+import tempfile
+import threading
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import py7zr
+
+from usagi_launcher import installer
+from usagi_launcher.errors import Cancelled, InstallError
+
+
+class SevenZipExtraction(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.archive = self.tmp / "game.7z"
+        self.source = self.tmp / "game.bin"
+        self.source.write_bytes(b"game-data" * 128)
+
+    def _archive_with(self, arcname="game.bin"):
+        with py7zr.SevenZipFile(self.archive, "w") as z:
+            z.write(self.source, arcname=arcname)
+        return self.archive
+
+    def test_extracts_regular_files_and_reports_completion(self):
+        self._archive_with("data/game.bin")
+        dest = self.tmp / "out"
+        seen = []
+        installer.safe_extract_7z(self.archive, dest, lambda done, total: seen.append((done, total)))
+        self.assertEqual((dest / "data" / "game.bin").read_bytes(), self.source.read_bytes())
+        self.assertEqual(seen[-1], (self.source.stat().st_size, self.source.stat().st_size))
+
+    def test_enforces_actual_decompressed_size_limit(self):
+        self._archive_with()
+        dest = self.tmp / "limited"
+        with patch.object(installer, "MAX_UNPACKED_BYTES", 10):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_7z(self.archive, dest)
+        self.assertFalse((dest / "game.bin").exists())
+
+    def test_cancelled_before_extraction(self):
+        self._archive_with()
+        event = threading.Event()
+        event.set()
+        with self.assertRaises(Cancelled):
+            installer.safe_extract_7z(self.archive, self.tmp / "cancelled", cancel=event)
+        self.assertFalse((self.tmp / "cancelled" / "game.bin").exists())
+
+    def test_rejects_special_members(self):
+        class FakeArchive:
+            def __init__(self, *args, **kwargs):
+                pass
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def list(self):
+                return [types.SimpleNamespace(filename="device", is_directory=False,
+                                               is_file=False, is_symlink=False,
+                                               is_junction=False, uncompressed=0)]
+            def extractall(self, **kwargs):
+                raise AssertionError("extractall não deveria ser chamado")
+
+        fake = types.SimpleNamespace(SevenZipFile=FakeArchive)
+        with patch.dict("sys.modules", {"py7zr": fake}):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_7z(self.archive, self.tmp / "special")
+
+    def test_rejects_file_directory_collisions(self):
+        class FakeArchive:
+            def __init__(self, *args, **kwargs):
+                pass
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def list(self):
+                return [
+                    types.SimpleNamespace(filename="data", is_directory=False,
+                                           is_file=True, is_symlink=False,
+                                           is_junction=False, uncompressed=1),
+                    types.SimpleNamespace(filename="data/child.bin", is_directory=False,
+                                           is_file=True, is_symlink=False,
+                                           is_junction=False, uncompressed=1),
+                ]
+            def extractall(self, **kwargs):
+                raise AssertionError("extractall não deveria ser chamado")
+
+        fake = types.SimpleNamespace(SevenZipFile=FakeArchive)
+        with patch.dict("sys.modules", {"py7zr": fake}):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_7z(self.archive, self.tmp / "collision")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
