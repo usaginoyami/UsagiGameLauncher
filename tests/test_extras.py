@@ -185,8 +185,8 @@ class Backup(unittest.TestCase):
     def test_restore_rejects_windows_and_backslash_traversal(self):
         evil = self.tmp / "paths.zip"
         with zipfile.ZipFile(evil, "w") as z:
-            z.writestr(r"..\\..\\escape.txt", b"bad")
-            z.writestr(r"C:\\Windows\\evil.txt", b"bad")
+            z.writestr(r"..\..\escape.txt", b"bad")
+            z.writestr(r"C:\Windows\evil.txt", b"bad")
             z.writestr("/absolute.txt", b"bad")
             z.writestr("safe/ok.txt", b"good")
         target = self.tmp / "safe-restore"
