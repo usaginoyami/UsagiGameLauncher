@@ -97,6 +97,10 @@ with sync_playwright() as pw:
     page.fill("input[type=password]", "github_pat_teste")
     page.click("text=Salvar")
     page.wait_for_selector(".game")
+    check(page.evaluate("sessionStorage.getItem('token')") == "github_pat_teste",
+          "token fica na sessionStorage da aba")
+    check(page.evaluate("localStorage.getItem('token')") is None,
+          "token não fica persistido na localStorage")
     page.locator(".game").first.click()
     page.fill("input[maxlength='80']", "Nome Editado no Celular")
     page.screenshot(path="/tmp/pwa_edit.png")
