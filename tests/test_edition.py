@@ -230,6 +230,39 @@ class GitLab(unittest.TestCase):
             headers = cm.exception.args[0]
             self.assertEqual("Authorization" in headers, not with_token, url)
 
+    def test_download_rejects_declared_oversize_before_network(self):
+        from usagi_launcher.github_api import GitHubClient, MAX_DOWNLOAD_BYTES
+        c = GitHubClient("")
+        called = []
+        c.session.get = lambda *a, **k: called.append(a)
+        with self.assertRaises(GitHubError):
+            c.download("https://github.com/o/r/a.zip", Path(tempfile.mkdtemp()) / "a.zip",
+                       expected_size=MAX_DOWNLOAD_BYTES + 1)
+        self.assertEqual(called, [])
+
+    def test_download_rejects_stream_over_limit_and_removes_partial(self):
+        from usagi_launcher.github_api import GitHubClient, MAX_DOWNLOAD_BYTES
+
+        class Response:
+            status_code = 200
+            ok = True
+            headers = {}
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def iter_content(self, size):
+                yield b"x" * (MAX_DOWNLOAD_BYTES // 2)
+                yield b"x" * (MAX_DOWNLOAD_BYTES // 2)
+                yield b"x"
+
+        c = GitHubClient("")
+        c.session.get = lambda *a, **k: Response()
+        tmp = Path(tempfile.mkdtemp())
+        dest = tmp / "oversize.zip"
+        with self.assertRaises(GitHubError):
+            c.download("https://github.com/o/r/a.zip", dest)
+        self.assertFalse(dest.exists())
+        self.assertFalse(dest.with_name(dest.name + ".part").exists())
+
     def test_published_accepts_gitlab_entries(self):
         doc = published.build([Entry("gl:g/sub/p", name="P")])
         self.assertEqual(published.parse(doc)[0].repo, "gl:g/sub/p")
