@@ -32,7 +32,7 @@ class SevenZipExtraction(unittest.TestCase):
         self.assertEqual((dest / "data" / "game.bin").read_bytes(), self.source.read_bytes())
         self.assertEqual(seen[-1], (self.source.stat().st_size, self.source.stat().st_size))
 
-    def test_enforces_actual_decompressed_size_limit(self):
+    def test_rejects_declared_size_over_limit(self):
         self._archive_with()
         dest = self.tmp / "limited"
         with patch.object(installer, "MAX_UNPACKED_BYTES", 10):
@@ -56,7 +56,8 @@ class SevenZipExtraction(unittest.TestCase):
                                                is_file=True, is_symlink=False,
                                                is_junction=False, uncompressed=1)]
             def extractall(self, **kwargs):
-                self.assert_limit_value = self.limit
+                if self.limit != 10:
+                    raise AssertionError("max_extract_size não foi aplicado")
                 raise bomb_error("runtime size exceeded")
 
         fake = types.SimpleNamespace(SevenZipFile=FakeArchive, DecompressionBombError=bomb_error)
