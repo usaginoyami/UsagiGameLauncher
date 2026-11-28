@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from usagi_launcher import (edition, installer, paths, published, selfupdate, shortcuts,  # noqa: E402
                             sorting, tracking, vault)
 from usagi_launcher.catalog import Entry  # noqa: E402
-from usagi_launcher.errors import InstallError  # noqa: E402
+from usagi_launcher.errors import GitHubError, InstallError  # noqa: E402
 from usagi_launcher.github_api import Asset, Release  # noqa: E402
 from usagi_launcher.library import Library  # noqa: E402
 from usagi_launcher.settings import SECRET_KEYS, Settings  # noqa: E402
@@ -241,7 +241,8 @@ class GitLab(unittest.TestCase):
         self.assertEqual(called, [])
 
     def test_download_rejects_stream_over_limit_and_removes_partial(self):
-        from usagi_launcher.github_api import GitHubClient, MAX_DOWNLOAD_BYTES
+        from unittest.mock import patch
+        from usagi_launcher.github_api import GitHubClient
 
         class Response:
             status_code = 200
@@ -250,16 +251,16 @@ class GitLab(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *args): return False
             def iter_content(self, size):
-                yield b"x" * (MAX_DOWNLOAD_BYTES // 2)
-                yield b"x" * (MAX_DOWNLOAD_BYTES // 2)
-                yield b"x"
+                yield b"x" * 6
+                yield b"x" * 5
 
         c = GitHubClient("")
         c.session.get = lambda *a, **k: Response()
         tmp = Path(tempfile.mkdtemp())
         dest = tmp / "oversize.zip"
-        with self.assertRaises(GitHubError):
-            c.download("https://github.com/o/r/a.zip", dest)
+        with patch("usagi_launcher.github_api.MAX_DOWNLOAD_BYTES", 10):
+            with self.assertRaises(GitHubError):
+                c.download("https://github.com/o/r/a.zip", dest)
         self.assertFalse(dest.exists())
         self.assertFalse(dest.with_name(dest.name + ".part").exists())
 
