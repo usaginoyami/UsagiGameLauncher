@@ -88,7 +88,8 @@ def _inside(base: Path, target: Path) -> bool:
     return target == base or base in target.parents
 
 
-def _validated_member_path(dest: Path, raw_name: str, archive_label: str) -> tuple[Path, bool]:
+def _validated_member_path(dest: Path, raw_name: str, archive_label: str,
+                           is_dir_hint: bool | None = None) -> tuple[Path, bool]:
     """Valida um caminho de membro antes de tocar no sistema de arquivos."""
     name = raw_name.replace("\\", "/")
     parts = name.split("/")
@@ -97,7 +98,7 @@ def _validated_member_path(dest: Path, raw_name: str, archive_label: str) -> tup
             or any(part in ("", ".", "..") for part in parts[:-1])
             or any(":" in part for part in parts)):
         raise InstallError(f"Caminho inseguro dentro do {archive_label}: {raw_name}")
-    is_dir = name.endswith("/")
+    is_dir = name.endswith("/") if is_dir_hint is None else is_dir_hint
     clean = name.rstrip("/")
     if not clean or any(part in ("", ".", "..") for part in clean.split("/")):
         raise InstallError(f"Caminho inseguro dentro do {archive_label}: {raw_name}")
@@ -183,25 +184,70 @@ def safe_extract_7z(archive: Path, dest: Path, progress: Callable[[int, int], No
         raise InstallError("Este jogo usa .7z. Instale o suporte com: pip install py7zr") from e
     dest = Path(dest).resolve()
     dest.mkdir(parents=True, exist_ok=True)
-    with py7zr.SevenZipFile(archive) as z:
-        infos = z.list()
-        entries: list[tuple[str, int]] = []
-        for info in infos:
-            name = str(getattr(info, "filename", "") or "")
-            if getattr(info, "is_symlink", False) or getattr(info, "is_junction", False):
-                raise InstallError(f"Links não são permitidos dentro do 7z: {name}")
-            size = int(getattr(info, "uncompressed", 0) or 0)
-            entries.append((name, size))
-        total = _check_archive_limits(entries, "7z")
-        for name, _ in entries:
-            target, is_dir = _validated_member_path(dest, name, "7z")
-            if target.exists() and not is_dir:
-                raise InstallError(f"Destino já contém um arquivo: {target}")
-        if cancel is not None and cancel.is_set():
-            raise Cancelled()
-        z.extractall(path=dest)
-        if progress:
-            progress(total, total)
+    try:
+        with py7zr.SevenZipFile(archive, max_extract_size=MAX_UNPACKED_BYTES) as z:
+            infos = z.list()
+            entries: list[tuple[str, int]] = []
+            path_types: dict[str, bool] = {}
+            for info in infos:
+                name = str(getattr(info, "filename", "") or "")
+                is_dir = bool(getattr(info, "is_directory", False))
+                is_file = bool(getattr(info, "is_file", False))
+                if getattr(info, "is_symlink", False) or getattr(info, "is_junction", False):
+                    raise InstallError(f"Links não são permitidos dentro do 7z: {name}")
+                # py7zr marca sockets, devices e outros membros especiais com todos os
+                # indicadores de tipo falsos. Só arquivos comuns e diretórios são aceitos.
+                if not is_dir and not is_file:
+                    raise InstallError(f"Tipo de arquivo não permitido dentro do 7z: {name}")
+                size = int(getattr(info, "uncompressed", 0) or 0)
+                entries.append((name, size))
+                target, _ = _validated_member_path(dest, name, "7z", is_dir_hint=is_dir)
+                key = target.relative_to(dest).as_posix().casefold()
+                path_types[key] = is_dir
+                if target.exists():
+                    if is_dir and target.is_dir() and not target.is_symlink():
+                        pass
+                    else:
+                        raise InstallError(f"Destino já contém um arquivo: {target}")
+
+            total = _check_archive_limits(entries, "7z")
+            # Impede colisões como um arquivo "data" junto de "data/game.exe".
+            directory_ancestors: set[str] = set()
+            file_paths = {key for key, is_dir in path_types.items() if not is_dir}
+            for key in path_types:
+                parts = key.split("/")
+                directory_ancestors.update("/".join(parts[:i]) for i in range(1, len(parts)))
+            if file_paths & directory_ancestors:
+                raise InstallError("O 7z contém conflito entre arquivos e diretórios.")
+
+            if cancel is not None and cancel.is_set():
+                raise Cancelled()
+            z.extractall(path=dest)
+            if cancel is not None and cancel.is_set():
+                raise Cancelled()
+
+            # Confere o conteúdo efetivamente gravado; o limite max_extract_size do
+            # py7zr também interrompe a descompressão assim que o teto é ultrapassado.
+            actual_total = 0
+            for name, expected_size in entries:
+                target, is_dir = _validated_member_path(dest, name, "7z", is_dir_hint=path_types[
+                    _validated_member_path(dest, name, "7z", is_dir_hint=None)[0].relative_to(dest).as_posix().casefold()
+                ])
+                if is_dir:
+                    continue
+                try:
+                    actual_size = target.stat().st_size
+                except OSError as e:
+                    raise InstallError(f"Arquivo não foi extraído corretamente: {name}") from e
+                if actual_size != expected_size or actual_size > MAX_ARCHIVE_FILE_BYTES:
+                    raise InstallError(f"Tamanho inesperado no arquivo 7z: {name}")
+                actual_total += actual_size
+                if actual_total > MAX_UNPACKED_BYTES:
+                    raise InstallError("O conteúdo real do 7z excede o limite de segurança.")
+            if progress:
+                progress(actual_total, total)
+    except getattr(py7zr, "DecompressionBombError", type("_NoBombError", (Exception,), {})) as e:
+        raise InstallError("O conteúdo descompactado do 7z excede o limite seguro de 20 GiB.") from e
 
 
 def extract(archive: Path, dest: Path, progress: Callable[[int, int], None] | None = None,
