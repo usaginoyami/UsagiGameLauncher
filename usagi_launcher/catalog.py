@@ -4,6 +4,7 @@ import re
 import time
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import gitlab_api, paths
 from .errors import RateLimitError
@@ -161,16 +162,37 @@ def pretty_name(raw: str) -> str:
 
 
 def parse_repo(text: str) -> str | None:
-    """Aceita 'owner/repo' ou uma URL do GitHub e devolve 'owner/repo'."""
+    """Aceita owner/repo, URLs HTTPS oficiais e SSH do GitHub."""
     text = (text or "").strip()
     if not text:
         return None
-    if "gitlab.com" in text.lower() or text.lower().startswith(gitlab_api.PREFIX):
+    if text.lower().startswith(gitlab_api.PREFIX):
         return gitlab_api.parse(text)
-    if "github.com" in text.lower():
-        path = re.split(r"github\.com[/:]", text, maxsplit=1, flags=re.I)[-1]
+
+    lowered = text.lower()
+    if lowered.startswith("git@github.com:"):
+        path = text[len("git@github.com:"):]
+    elif "://" in text or lowered.startswith(("github.com/", "gitlab.com/")):
+        candidate = text if "://" in text else "https://" + text
+        try:
+            parsed = urlsplit(candidate)
+            host = (parsed.hostname or "").lower()
+            if (parsed.scheme.lower() != "https" or parsed.username is not None
+                    or parsed.password is not None or parsed.port is not None):
+                return None
+        except ValueError:
+            return None
+        if host == "gitlab.com":
+            return gitlab_api.parse(candidate)
+        if host != "github.com":
+            return None
+        path = parsed.path.lstrip("/")
+    elif "github.com" in lowered or "gitlab.com" in lowered:
+        # Não interpreta domínios citados em query strings ou caminhos como hosts confiáveis.
+        return None
     else:
         path = text
+
     parts = [p for p in re.split(r"[/?#]", path) if p]
     if len(parts) < 2:
         return None
@@ -181,7 +203,6 @@ def parse_repo(text: str) -> str | None:
     if not re.fullmatch(r"[A-Za-z0-9._-]+", repo):
         return None
     return f"{owner}/{repo}"
-
 
 def guess_platform(text: str) -> str:
     low = text.lower()

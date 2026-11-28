@@ -6,7 +6,7 @@ Só usa a API pública e leitura. Os dados são convertidos para o mesmo formato
 from __future__ import annotations
 
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 HOST = "https://gitlab.com"
 API = HOST + "/api/v4"
@@ -32,22 +32,32 @@ def project_path(repo: str) -> str:
 
 
 def parse(text: str) -> str | None:
-    """Aceita um link do gitlab.com (com subgrupos) ou 'gl:grupo/projeto'."""
+    """Aceita um link HTTPS do domínio oficial ou 'gl:grupo/projeto'."""
     text = (text or "").strip()
     if text.lower().startswith(PREFIX):
         path = text[len(PREFIX):]
-    elif "gitlab.com" in text.lower():
-        path = re.split(r"gitlab\.com[/:]", text, maxsplit=1, flags=re.I)[-1]
     else:
-        return None
-    path = re.split(r"[?#]", path)[0].split("/-/")[0]
+        candidate = text if "://" in text else (
+            "https://" + text if text.lower().startswith("gitlab.com/") else "")
+        if not candidate:
+            return None
+        try:
+            parsed = urlsplit(candidate)
+            if (parsed.scheme.lower() != "https" or (parsed.hostname or "").lower() != "gitlab.com"
+                    or parsed.username is not None or parsed.password is not None
+                    or parsed.port is not None):
+                return None
+        except ValueError:
+            return None
+        path = parsed.path.lstrip("/")
+
+    path = path.split("/-/")[0]
     parts = [p for p in path.split("/") if p]
     if parts and parts[-1].lower().endswith(".git"):
         parts[-1] = parts[-1][:-4]
     if len(parts) < 2 or not all(_SEGMENT.fullmatch(p) for p in parts):
         return None
     return PREFIX + "/".join(parts)
-
 
 def to_repo_info(d: dict) -> dict:
     """Mesmas chaves que o GitHub devolve em /repos/{dono}/{repo}."""
