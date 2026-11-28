@@ -14,7 +14,9 @@ from .github_api import Asset, GitHubClient, Release
 
 Progress = Callable[[str, int, int], None]
 
-MAX_UNPACKED_BYTES = 60 * 1024 ** 3  # trava contra zip bomb
+MAX_UNPACKED_BYTES = 20 * 1024 ** 3  # alinhado ao limite máximo de download
+MAX_ARCHIVE_ENTRIES = 100_000
+MAX_ARCHIVE_FILE_BYTES = 8 * 1024 ** 3
 
 _BAD_TOKENS = {
     "linux", "macos", "mac", "osx", "darwin", "android", "arm", "arm64", "aarch64",
@@ -86,38 +88,120 @@ def _inside(base: Path, target: Path) -> bool:
     return target == base or base in target.parents
 
 
+def _validated_member_path(dest: Path, raw_name: str, archive_label: str) -> tuple[Path, bool]:
+    """Valida um caminho de membro antes de tocar no sistema de arquivos."""
+    name = raw_name.replace("\\", "/")
+    parts = name.split("/")
+    if (not name or name.startswith("/") or name.startswith("//")
+            or re.match(r"^[A-Za-z]:", name) or "\x00" in name
+            or any(part in ("", ".", "..") for part in parts[:-1])
+            or any(":" in part for part in parts)):
+        raise InstallError(f"Caminho inseguro dentro do {archive_label}: {raw_name}")
+    is_dir = name.endswith("/")
+    clean = name.rstrip("/")
+    if not clean or any(part in ("", ".", "..") for part in clean.split("/")):
+        raise InstallError(f"Caminho inseguro dentro do {archive_label}: {raw_name}")
+    target = dest.joinpath(*clean.split("/"))
+    resolved = target.resolve()
+    if not _inside(dest, resolved):
+        raise InstallError(f"Caminho inseguro dentro do {archive_label}: {raw_name}")
+    current = dest
+    for part in clean.split("/"):
+        current = current / part
+        is_link = current.is_symlink()
+        is_junction = getattr(current, "is_junction", None)
+        if not is_link and callable(is_junction):
+            is_link = is_junction()
+        if is_link:
+            raise InstallError(f"Destino contém link ou junction: {current}")
+    return target, is_dir
+
+
+def _check_archive_limits(entries: list[tuple[str, int]], archive_label: str) -> int:
+    if len(entries) > MAX_ARCHIVE_ENTRIES:
+        raise InstallError(f"O {archive_label} contém arquivos demais.")
+    total = 0
+    seen: set[str] = set()
+    for name, size in entries:
+        if size < 0 or size > MAX_ARCHIVE_FILE_BYTES:
+            raise InstallError(f"Arquivo grande demais dentro do {archive_label}: {name}")
+        total += size
+        if total > MAX_UNPACKED_BYTES:
+            raise InstallError("O pacote descompactado é grande demais para ser seguro.")
+        key = name.replace("\\", "/").rstrip("/").casefold()
+        if key in seen:
+            raise InstallError(f"O {archive_label} contém caminhos duplicados: {name}")
+        seen.add(key)
+    return total
+
+
 def safe_extract_zip(archive: Path, dest: Path, progress: Callable[[int, int], None] | None = None,
                      cancel: threading.Event | None = None) -> None:
     dest = Path(dest).resolve()
+    dest.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(archive) as zf:
         infos = zf.infolist()
-        total = sum(i.file_size for i in infos)
-        if total > MAX_UNPACKED_BYTES:
-            raise InstallError("O pacote descompactado é grande demais para ser seguro.")
+        if len(infos) > MAX_ARCHIVE_ENTRIES:
+            raise InstallError("O ZIP contém arquivos demais.")
+        entries = []
+        for info in infos:
+            mode = (info.external_attr >> 16) & 0o170000
+            if mode in (0o120000, 0o060000):
+                raise InstallError(f"Links não são permitidos dentro do ZIP: {info.filename}")
+            entries.append((info.filename, info.file_size))
+        total = _check_archive_limits(entries, "ZIP")
         done = 0
         for info in infos:
             if cancel is not None and cancel.is_set():
                 raise Cancelled()
-            name = info.filename.replace("\\", "/")
-            if name.startswith("/") or re.match(r"^[A-Za-z]:", name):
-                raise InstallError(f"Caminho inseguro dentro do ZIP: {info.filename}")
-            target = (dest / name).resolve()
-            if not _inside(dest, target):
-                raise InstallError(f"Caminho inseguro dentro do ZIP: {info.filename}")
-            if (info.external_attr >> 16) & 0o170000 == 0o120000:  # symlink
-                continue
-            if info.is_dir():
+            target, is_dir = _validated_member_path(dest, info.filename, "ZIP")
+            if is_dir or info.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            with zf.open(info) as src, open(target, "wb") as out:
+            written = 0
+            with zf.open(info) as src, open(target, "xb") as out:
                 while chunk := src.read(1 << 20):
                     if cancel is not None and cancel.is_set():
                         raise Cancelled()
-                    out.write(chunk)
+                    written += len(chunk)
                     done += len(chunk)
+                    if written > info.file_size or written > MAX_ARCHIVE_FILE_BYTES or done > MAX_UNPACKED_BYTES:
+                        raise InstallError("O conteúdo real do ZIP excede os limites de segurança.")
+                    out.write(chunk)
                     if progress:
                         progress(done, total)
+            if written != info.file_size:
+                raise InstallError(f"Tamanho inesperado no arquivo do ZIP: {info.filename}")
+
+
+def safe_extract_7z(archive: Path, dest: Path, progress: Callable[[int, int], None] | None = None,
+                    cancel: threading.Event | None = None) -> None:
+    try:
+        import py7zr  # type: ignore
+    except ImportError as e:
+        raise InstallError("Este jogo usa .7z. Instale o suporte com: pip install py7zr") from e
+    dest = Path(dest).resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    with py7zr.SevenZipFile(archive) as z:
+        infos = z.list()
+        entries: list[tuple[str, int]] = []
+        for info in infos:
+            name = str(getattr(info, "filename", "") or "")
+            if getattr(info, "is_symlink", False) or getattr(info, "is_junction", False):
+                raise InstallError(f"Links não são permitidos dentro do 7z: {name}")
+            size = int(getattr(info, "uncompressed", 0) or 0)
+            entries.append((name, size))
+        total = _check_archive_limits(entries, "7z")
+        for name, _ in entries:
+            target, is_dir = _validated_member_path(dest, name, "7z")
+            if target.exists() and not is_dir:
+                raise InstallError(f"Destino já contém um arquivo: {target}")
+        if cancel is not None and cancel.is_set():
+            raise Cancelled()
+        z.extractall(path=dest)
+        if progress:
+            progress(total, total)
 
 
 def extract(archive: Path, dest: Path, progress: Callable[[int, int], None] | None = None,
@@ -126,16 +210,7 @@ def extract(archive: Path, dest: Path, progress: Callable[[int, int], None] | No
     if ext == ".zip":
         safe_extract_zip(archive, dest, progress, cancel)
     elif ext == ".7z":
-        try:
-            import py7zr  # type: ignore
-        except ImportError as e:
-            raise InstallError("Este jogo usa .7z. Instale o suporte com: pip install py7zr") from e
-        with py7zr.SevenZipFile(archive) as z:
-            for n in z.getnames():
-                n = n.replace("\\", "/")
-                if n.startswith("/") or ".." in n.split("/") or re.match(r"^[A-Za-z]:", n):
-                    raise InstallError(f"Caminho inseguro dentro do 7z: {n}")
-            z.extractall(path=dest)
+        safe_extract_7z(archive, dest, progress, cancel)
     elif ext == ".exe":
         shutil.copy2(archive, Path(dest) / archive.name)
     else:

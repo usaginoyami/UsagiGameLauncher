@@ -92,6 +92,86 @@ class Extraction(unittest.TestCase):
         with self.assertRaises(Cancelled):
             installer.safe_extract_zip(z, self.tmp / "out4", cancel=ev)
 
+    def test_rejects_parent_segments_even_when_normalized_inside(self):
+        z = self._zip({"folder/../safe.txt": b"x"})
+        with self.assertRaises(InstallError):
+            installer.safe_extract_zip(z, self.tmp / "out-traversal")
+
+    def test_rejects_backslash_traversal(self):
+        z = self._zip({"..\\\\escape.txt": b"x"})
+        with self.assertRaises(InstallError):
+            installer.safe_extract_zip(z, self.tmp / "out-backslash")
+        self.assertFalse((self.tmp / "escape.txt").exists())
+
+    def test_rejects_existing_symlink_in_destination(self):
+        out = self.tmp / "out-link"
+        out.mkdir()
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        try:
+            (out / "pivot").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        z = self._zip({"pivot/created.txt": b"x"})
+        with self.assertRaises(InstallError):
+            installer.safe_extract_zip(z, out)
+        self.assertFalse((outside / "created.txt").exists())
+
+    def test_rejects_zip_symlink_member(self):
+        z = self.tmp / "link.zip"
+        with zipfile.ZipFile(z, "w") as archive:
+            info = zipfile.ZipInfo("link")
+            info.create_system = 3
+            info.external_attr = (0o120777 << 16)
+            archive.writestr(info, "outside")
+        with self.assertRaises(InstallError):
+            installer.safe_extract_zip(z, self.tmp / "out-zip-link")
+
+    def test_rejects_too_many_entries(self):
+        from unittest.mock import patch
+        z = self._zip({"a": b"x", "b": b"y"})
+        with patch("usagi_launcher.installer.MAX_ARCHIVE_ENTRIES", 1):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_zip(z, self.tmp / "out-count")
+
+    def test_rejects_declared_unpacked_size_before_writing(self):
+        from unittest.mock import patch
+        z = self._zip({"large.bin": b"x" * 16})
+        with patch("usagi_launcher.installer.MAX_UNPACKED_BYTES", 10):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_zip(z, self.tmp / "out-size")
+        self.assertFalse((self.tmp / "out-size" / "large.bin").exists())
+
+    def test_rejects_duplicate_paths(self):
+        z = self.tmp / "duplicate.zip"
+        with zipfile.ZipFile(z, "w") as archive:
+            archive.writestr("same.txt", b"one")
+            archive.writestr("same.txt", b"two")
+        with self.assertRaises(InstallError):
+            installer.safe_extract_zip(z, self.tmp / "out-duplicate")
+
+    def test_7z_preflights_paths_and_limits_before_extracting(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        class Fake7z:
+            def __init__(self, *args, **kwargs):
+                self.extracted = False
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def list(self):
+                return [SimpleNamespace(filename="../outside.txt", uncompressed=1,
+                                         is_symlink=False, is_junction=False)]
+            def extractall(self, path):
+                self.extracted = True
+
+        fake = SimpleNamespace(SevenZipFile=Fake7z)
+        archive = self.tmp / "malicious.7z"
+        archive.write_bytes(b"fake")
+        with patch.dict("sys.modules", {"py7zr": fake}):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_7z(archive, self.tmp / "out-7z")
+
     def test_find_exe_ignores_helpers(self):
         d = self.tmp / "g"
         (d / "bin").mkdir(parents=True)
