@@ -240,6 +240,11 @@ class CatalogTests(unittest.TestCase):
                            ("https://github.com/BanjoRecomp/BanjoRecomp/releases", "BanjoRecomp/BanjoRecomp"),
                            ("github.com/a/b.git", "a/b"),
                            ("git@github.com:a/b.git", "a/b"),
+                           ("https://evil.example/?next=github.com/a/b", None),
+                           ("https://evil.example/gitlab.com/a/b", None),
+                           ("https://github.com.evil.example/a/b", None),
+                           ("http://github.com/a/b", None),
+                           ("https://user@github.com/a/b", None),
                            ("só-texto", None), ("", None), ("a/", None)]:
             self.assertEqual(catalog.parse_repo(text), want, text)
 
