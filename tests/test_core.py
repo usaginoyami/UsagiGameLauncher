@@ -150,6 +150,28 @@ class Extraction(unittest.TestCase):
         with self.assertRaises(InstallError):
             installer.safe_extract_zip(z, self.tmp / "out-duplicate")
 
+    def test_7z_preflights_paths_and_limits_before_extracting(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        class Fake7z:
+            def __init__(self, *args, **kwargs):
+                self.extracted = False
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def list(self):
+                return [SimpleNamespace(filename="../outside.txt", uncompressed=1,
+                                         is_symlink=False, is_junction=False)]
+            def extractall(self, path):
+                self.extracted = True
+
+        fake = SimpleNamespace(SevenZipFile=Fake7z)
+        archive = self.tmp / "malicious.7z"
+        archive.write_bytes(b"fake")
+        with patch.dict("sys.modules", {"py7zr": fake}):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_7z(archive, self.tmp / "out-7z")
+
     def test_find_exe_ignores_helpers(self):
         d = self.tmp / "g"
         (d / "bin").mkdir(parents=True)
