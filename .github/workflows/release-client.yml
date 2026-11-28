@@ -62,12 +62,19 @@ jobs:
       - name: Definir tag
         id: tag
         shell: bash
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            tag="$GITHUB_REF_NAME"
           else
-            echo "name=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+            tag="$TAG_INPUT"
+            if [[ -n "$tag" && ! "$tag" =~ ^v[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
+              echo "Tag inválida. Use um nome começando com v e contendo apenas letras, números, ponto, hífen ou sublinhado."
+              exit 1
+            fi
           fi
+          echo "name=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Publicar na Release
         if: steps.tag.outputs.name != ''
