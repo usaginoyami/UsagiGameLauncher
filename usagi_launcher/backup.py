@@ -126,22 +126,81 @@ def carry_forward(old_folder: Path, new_folder: Path) -> int:
     return n
 
 
+MAX_RESTORE_ENTRIES = 100_000
+MAX_RESTORE_FILE_BYTES = 8 * 1024 ** 3
+MAX_RESTORE_TOTAL_BYTES = 20 * 1024 ** 3
+
+
 def restore(backup_zip: Path, target: Path) -> int:
-    """Restaura um backup por cima de `target` (usa o mesmo cuidado com caminhos do instalador)."""
+    """Restaura backup sem permitir traversal, links ou consumo ilimitado de disco."""
     target = Path(target)
-    n = 0
+    target.mkdir(parents=True, exist_ok=True)
+    root = target.resolve()
+    n = total = 0
     with zipfile.ZipFile(backup_zip) as z:
-        for info in z.infolist():
+        infos = z.infolist()
+        if len(infos) > MAX_RESTORE_ENTRIES:
+            raise BackupError("O backup contém arquivos demais.")
+        safe_infos = []
+        seen: set[str] = set()
+        for info in infos:
+            name = info.filename.replace("\\\\", "/")
+            parts = name.split("/")
+            if (not name or name.startswith("/") or name.startswith("//")
+                    or "\\x00" in name or ":" in name
+                    or any(part in ("", ".", "..") for part in parts[:-1])):
+                continue
+            clean = name.rstrip("/")
+            if not clean or any(part in ("", ".", "..") for part in clean.split("/")):
+                continue
+            mode = (info.external_attr >> 16) & 0o170000
+            if mode in (0o120000, 0o060000):
+                continue
             if info.is_dir():
                 continue
-            dest = (target / info.filename).resolve()
+            key = clean.casefold()
+            if key in seen:
+                raise BackupError(f"O backup contém caminhos duplicados: {name}")
+            seen.add(key)
+            if info.file_size < 0 or info.file_size > MAX_RESTORE_FILE_BYTES:
+                raise BackupError(f"Arquivo grande demais no backup: {name}")
+            total += info.file_size
+            if total > MAX_RESTORE_TOTAL_BYTES:
+                raise BackupError("O conteúdo do backup excede o limite seguro de 20 GiB.")
+            safe_infos.append((info, clean.split("/")))
+
+        restored = 0
+        for info, parts in safe_infos:
+            dest = root.joinpath(*parts)
+            resolved = dest.resolve()
             try:
-                dest.relative_to(target.resolve())
+                resolved.relative_to(root)
             except ValueError:
                 continue
+            current = root
+            unsafe = False
+            for part in parts:
+                current = current / part
+                is_link = current.is_symlink()
+                is_junction = getattr(current, "is_junction", None)
+                if not is_link and callable(is_junction):
+                    is_link = is_junction()
+                if is_link:
+                    unsafe = True
+                    break
+            if unsafe or (dest.exists() and dest.is_dir()):
+                continue
             dest.parent.mkdir(parents=True, exist_ok=True)
+            written = 0
             with z.open(info) as src, open(dest, "wb") as out:
-                shutil.copyfileobj(src, out)
+                while chunk := src.read(1024 * 1024):
+                    written += len(chunk)
+                    restored += len(chunk)
+                    if written > info.file_size or written > MAX_RESTORE_FILE_BYTES or restored > MAX_RESTORE_TOTAL_BYTES:
+                        raise BackupError("O conteúdo real do backup excede os limites de segurança.")
+                    out.write(chunk)
+            if written != info.file_size:
+                raise BackupError(f"Tamanho inesperado no arquivo do backup: {info.filename}")
             n += 1
     return n
 
