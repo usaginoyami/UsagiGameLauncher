@@ -144,7 +144,7 @@ def restore(backup_zip: Path, target: Path) -> int:
         safe_infos = []
         seen: set[str] = set()
         for info in infos:
-            name = info.filename.replace("\\\\", "/")
+            name = info.filename.replace("\\", "/")
             parts = name.split("/")
             if (not name or name.startswith("/") or name.startswith("//")
                     or "\\x00" in name or ":" in name
