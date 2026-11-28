@@ -329,9 +329,16 @@ class SelfUpdate(unittest.TestCase):
         with self.assertRaises(InstallError):
             selfupdate.download_update(FakeClient(rel, payload), rel.assets[0], Path(tempfile.mkdtemp()) / "u")
 
+    def test_missing_digest_is_rejected(self):
+        payload = zip_with("UsagiGameLauncher.exe")
+        rel = make_release("v2.0.0", payload)
+        with self.assertRaises(InstallError):
+            selfupdate.download_update(FakeClient(rel, payload), rel.assets[0], Path(tempfile.mkdtemp()) / "u")
+
     def test_zip_without_exe_rejected(self):
         payload = zip_with("readme.txt")
-        rel = make_release("v2.0.0", payload)
+        digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+        rel = make_release("v2.0.0", payload, digest)
         with self.assertRaises(InstallError):
             selfupdate.download_update(FakeClient(rel, payload), rel.assets[0], Path(tempfile.mkdtemp()) / "u")
 
@@ -339,6 +346,8 @@ class SelfUpdate(unittest.TestCase):
         bat = selfupdate.build_updater_script(Path("C:/tmp/novo"), Path("C:/Apps/Usagi"), 4242)
         self.assertIn('tasklist /FI "PID eq 4242"', bat)
         self.assertIn("xcopy", bat)
+        self.assertIn(":restore_backup", bat)
+        self.assertIn(":backup_failed", bat)
         self.assertIn("UsagiGameLauncher.exe", bat)
         self.assertIn("\r\n", bat)
         self.assertNotIn("del /s", bat.lower())  # nunca apaga a pasta do programa
