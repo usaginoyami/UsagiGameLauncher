@@ -17,6 +17,7 @@ from .jsonio import load_json, save_json
 API = "https://api.github.com"
 USER_AGENT = "UsagiGameLauncher/1.0"
 MAX_CACHE_ENTRIES = 400
+MAX_DOWNLOAD_BYTES = 20 * 1024 ** 3  # limite para evitar consumo ilimitado de disco
 
 
 @dataclass
@@ -210,6 +211,8 @@ class GitHubClient:
                  progress: Callable[[int, int], None] | None = None,
                  cancel: threading.Event | None = None, expected_size: int = 0) -> Path:
         dest = Path(dest)
+        if expected_size > MAX_DOWNLOAD_BYTES:
+            raise GitHubError("O arquivo excede o limite seguro de 20 GiB.")
         dest.parent.mkdir(parents=True, exist_ok=True)
         part = dest.with_name(dest.name + ".part")
         try:
@@ -224,12 +227,16 @@ class GitHubClient:
                 if not r.ok:
                     raise GitHubError(f"Download falhou (HTTP {r.status_code}).")
                 total = int(r.headers.get("Content-Length") or expected_size or 0)
+                if total > MAX_DOWNLOAD_BYTES:
+                    raise GitHubError("O download excede o limite seguro de 20 GiB.")
                 done = 0
                 with open(part, "wb") as f:
                     for chunk in r.iter_content(256 * 1024):
                         if cancel is not None and cancel.is_set():
                             raise Cancelled()
                         if chunk:
+                            if done + len(chunk) > MAX_DOWNLOAD_BYTES:
+                                raise GitHubError("O download excedeu o limite seguro de 20 GiB.")
                             f.write(chunk)
                             done += len(chunk)
                             if progress:
