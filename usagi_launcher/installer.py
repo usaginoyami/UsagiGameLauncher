@@ -190,7 +190,9 @@ def safe_extract_7z(archive: Path, dest: Path, progress: Callable[[int, int], No
             entries.append((name, size))
         total = _check_archive_limits(entries, "7z")
         for name, _ in entries:
-            _validated_member_path(dest, name, "7z")
+            target, is_dir = _validated_member_path(dest, name, "7z")
+            if target.exists() and not is_dir:
+                raise InstallError(f"Destino já contém um arquivo: {target}")
         if cancel is not None and cancel.is_set():
             raise Cancelled()
         z.extractall(path=dest)
