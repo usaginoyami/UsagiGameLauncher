@@ -22,6 +22,7 @@ class Resp:
         self.status_code, self.ok = status, 200 <= status < 300
         self._data, self.content, self.headers = data, (body if body else (json.dumps(data).encode("utf-8") if data is not None else b"")), headers or {}
         self.text = body.decode("utf-8", "ignore")
+        self.closed = False
 
     def json(self):
         return self._data
@@ -31,7 +32,7 @@ class Resp:
             yield self.content[i:i + n]
 
     def close(self):
-        pass
+        self.closed = True
 
 
 class Net:
