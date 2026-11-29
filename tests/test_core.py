@@ -185,6 +185,28 @@ class Extraction(unittest.TestCase):
             installer.safe_extract_zip(z, self.tmp / "out-backslash")
         self.assertFalse((self.tmp / "escape.txt").exists())
 
+    def test_revalidates_parent_created_during_extraction(self):
+        z = self._zip({"nested/created.txt": b"payload"})
+        out = self.tmp / "out-race"
+        out.mkdir()
+        outside = self.tmp / "outside-race"
+        outside.mkdir()
+        original = installer._ensure_real_directory
+        swapped = False
+
+        def swap_before_validation(path):
+            nonlocal swapped
+            path = Path(path)
+            if path == out / "nested" and not swapped:
+                swapped = True
+                path.symlink_to(outside, target_is_directory=True)
+            return original(path)
+
+        with mock.patch.object(installer, "_ensure_real_directory", side_effect=swap_before_validation):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_zip(z, out)
+        self.assertFalse((outside / "created.txt").exists())
+
     def test_rejects_existing_symlink_in_destination(self):
         out = self.tmp / "out-link"
         out.mkdir()
