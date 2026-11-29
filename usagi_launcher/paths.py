@@ -56,6 +56,8 @@ def _is_link_or_junction(path: Path) -> bool:
 
 def safe_game_root(root: str | os.PathLike, repo: str) -> Path | None:
     """Valida a pasta-raiz exclusiva de um jogo antes de uma remoção recursiva."""
+    if not isinstance(root, (str, os.PathLike)) or not isinstance(repo, str):
+        return None
     candidate = Path(root)
     repo_name = repo.rsplit("/", 1)[-1] if isinstance(repo, str) else ""
     safe_repo_name = "".join(c if c.isalnum() or c in "._-" else "_" for c in repo_name).strip(" .")
@@ -77,6 +79,8 @@ def safe_game_root(root: str | os.PathLike, repo: str) -> Path | None:
 
 def safe_version_folder(folder: str | os.PathLike, root: Path) -> Path | None:
     """Aceita somente uma pasta de versão direta, existente e sem link, dentro da raiz."""
+    if not isinstance(folder, (str, os.PathLike)):
+        return None
     candidate = Path(folder)
     if not candidate.is_absolute() or _is_link_or_junction(candidate):
         return None
@@ -92,6 +96,8 @@ def safe_version_folder(folder: str | os.PathLike, root: Path) -> Path | None:
 
 def safe_manual_folder(folder: str | os.PathLike, install_dir: str | os.PathLike) -> Path | None:
     """Só permite apagar instalações manuais dentro da pasta configurada do launcher."""
+    if not isinstance(folder, (str, os.PathLike)) or not isinstance(install_dir, (str, os.PathLike)):
+        return None
     candidate, base = Path(folder), Path(install_dir)
     if not candidate.is_absolute() or not base.is_absolute() or _is_link_or_junction(candidate):
         return None
