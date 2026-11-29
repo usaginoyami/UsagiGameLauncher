@@ -158,7 +158,7 @@ class Extraction(unittest.TestCase):
         names = [
             "CON", "NUL.txt", "PRN.log", "AUX", "CONIN$", "CONOUT$", "CLOCK$",
             "COM1", "LPT9", "COM¹", "LPT³", "trailing.", "trailing ",
-            "bad?.txt", "bad\\x01.txt",
+            "bad?.txt", "bad\x01.txt",
         ]
         for index, name in enumerate(names):
             with self.subTest(name=name):
