@@ -1,10 +1,13 @@
 """Testes para a descoberta segura de instalações locais."""
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from usagi_launcher import scanner
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from usagi_launcher import scanner  # noqa: E402
 
 
 class ScanBaseValidation(unittest.TestCase):
