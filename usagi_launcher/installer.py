@@ -202,9 +202,12 @@ def safe_extract_zip(archive: Path, dest: Path, progress: Callable[[int, int], N
                 raise Cancelled()
             target, is_dir = _validated_member_path(dest, info.filename, "ZIP")
             if is_dir or info.is_dir():
-                target.mkdir(parents=True, exist_ok=True)
+                _ensure_real_directory(target)
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
+            # Não use mkdir(parents=True) diretamente: um componente pode ter
+            # virado symlink/junction depois da validação inicial do membro.
+            _ensure_real_directory(target.parent)
+            target, _ = _validated_member_path(dest, info.filename, "ZIP")
             written = 0
             with zf.open(info) as src, open(target, "xb") as out:
                 while chunk := src.read(1 << 20):
