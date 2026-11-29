@@ -767,3 +767,42 @@ class BackupRestoreWindowsDeviceNames(unittest.TestCase):
                 z.writestr(name, b"payload")
         self.assertEqual(backup.restore(self.archive, self.target), 1)
         self.assertEqual((self.target / "saves" / "valid.sav").read_bytes(), b"payload")
+
+class BackupRestoreZipPreflight(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.archive = self.tmp / "backup.zip"
+        with zipfile.ZipFile(self.archive, "w") as z:
+            z.writestr("saves/save.dat", b"save-data")
+        self.target = self.tmp / "restored"
+
+    def _assert_rejected_before_zipfile(self, patcher):
+        with patcher:
+            with mock.patch.object(backup.zipfile, "ZipFile") as zip_constructor:
+                with self.assertRaises(backup.BackupError):
+                    backup.restore(self.archive, self.target)
+                zip_constructor.assert_not_called()
+
+    def test_entry_count_limit_is_checked_before_zipfile_load(self):
+        self._assert_rejected_before_zipfile(
+            mock.patch.object(backup, "MAX_RESTORE_ENTRIES", 0)
+        )
+
+    def test_central_directory_size_limit_is_checked_before_zipfile_load(self):
+        self._assert_rejected_before_zipfile(
+            mock.patch.object(backup, "MAX_RESTORE_CENTRAL_DIR_BYTES", 0)
+        )
+
+    def test_actual_entry_count_must_match_end_record(self):
+        original = backup.zipfile._EndRecData
+
+        def forged_count(fp):
+            endrec = list(original(fp))
+            endrec[backup.zipfile._ECD_ENTRIES_TOTAL] = 0
+            endrec[backup.zipfile._ECD_ENTRIES_THIS_DISK] = 0
+            return endrec
+
+        self._assert_rejected_before_zipfile(
+            mock.patch.object(backup.zipfile, "_EndRecData", side_effect=forged_count)
+        )
+
