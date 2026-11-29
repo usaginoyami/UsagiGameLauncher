@@ -705,6 +705,15 @@ class SecureDownloads(unittest.TestCase):
         self.assertFalse(dest.exists())
         self.assertFalse((self.tmp / "out.zip.part").exists())
 
+    def test_rejects_content_length_different_from_release_asset_size(self):
+        self.session.get.return_value = DownloadResponse(
+            200, {"Content-Length": "4"}, [b"data"])
+        dest = self.tmp / "wrong-size.zip"
+        with self.assertRaises(GitHubError):
+            self.client.download("https://cdn.example.net/file", dest, expected_size=5)
+        self.assertFalse(dest.exists())
+        self.assertEqual(list(self.tmp.glob(".wrong-size.zip.*.part")), [])
+
 
     def test_rejects_symlinked_download_parent_before_network_or_directory_creation(self):
         outside = self.tmp / "outside"
