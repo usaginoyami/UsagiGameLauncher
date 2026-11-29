@@ -1780,11 +1780,10 @@ class MainWindow(QMainWindow):
         if not row or not row.rec:
             return
         versions = row.rec.get("versions", [])
-        if not isinstance(versions, list):
+        if not isinstance(versions, list) or any(not isinstance(v, dict) for v in versions):
             QMessageBox.warning(self, "Limpar versões antigas", "O histórico de versões está inválido.")
             return
-        old = [v.get("folder") for v in versions
-               if isinstance(v, dict) and v.get("version") != row.rec.get("version")]
+        old = [v.get("folder") for v in versions if v.get("version") != row.rec.get("version")]
         if not old:
             return
         root = paths.safe_game_root(row.rec.get("root") or "", row.entry.repo)
