@@ -62,7 +62,7 @@ def safe_game_root(root: str | os.PathLike, repo: str, install_dir: str | os.Pat
     candidate, base = Path(root), Path(install_dir)
     repo_name = repo.rsplit("/", 1)[-1] if isinstance(repo, str) else ""
     safe_repo_name = "".join(c if c.isalnum() or c in "._-" else "_" for c in repo_name).strip(" .")
-    if (not candidate.is_absolute() or not base.is_absolute() or not safe_repo_name
+    if (not candidate.is_absolute() or not base.is_absolute() or _is_link_or_junction(base) or not safe_repo_name
             or candidate.name != safe_repo_name):
         return None
     if any(part == ".." for part in candidate.parts) or _is_link_or_junction(candidate):
@@ -98,19 +98,3 @@ def safe_version_folder(folder: str | os.PathLike, root: Path) -> Path | None:
         return None
 
 
-def safe_manual_folder(folder: str | os.PathLike, install_dir: str | os.PathLike) -> Path | None:
-    """Só permite apagar instalações manuais dentro da pasta configurada do launcher."""
-    if not isinstance(folder, (str, os.PathLike)) or not isinstance(install_dir, (str, os.PathLike)):
-        return None
-    candidate, base = Path(folder), Path(install_dir)
-    if not candidate.is_absolute() or not base.is_absolute() or _is_link_or_junction(candidate):
-        return None
-    try:
-        resolved_base = base.resolve(strict=True)
-        resolved = candidate.resolve(strict=True)
-        if not resolved.is_dir() or resolved == resolved_base:
-            return None
-        resolved.relative_to(resolved_base)
-        return resolved
-    except (OSError, RuntimeError, ValueError):
-        return None
