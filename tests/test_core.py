@@ -427,6 +427,12 @@ class SecureDownloads(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.session = mock.Mock()
         self.session.headers = {}
+        dns = mock.patch(
+            "usagi_launcher.github_api.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 443))],
+        )
+        dns.start()
+        self.addCleanup(dns.stop)
         self.client = GitHubClient("secret-token", session=self.session)
 
     def test_rejects_non_https_and_local_targets_before_request(self):
@@ -435,6 +441,27 @@ class SecureDownloads(unittest.TestCase):
                     "https://localhost/file", "https://example.com:8443/file"):
             with self.subTest(url=url), self.assertRaises(GitHubError):
                 self.client.download(url, self.tmp / "out.zip")
+        self.session.get.assert_not_called()
+
+    def test_rejects_domain_resolving_to_private_ip(self):
+        with mock.patch(
+            "usagi_launcher.github_api.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("10.0.0.8", 443))],
+        ):
+            with self.assertRaises(GitHubError):
+                self.client.download("https://cdn.example.net/file", self.tmp / "out.zip")
+        self.session.get.assert_not_called()
+
+    def test_rejects_domain_with_mixed_public_and_private_dns_answers(self):
+        with mock.patch(
+            "usagi_launcher.github_api.socket.getaddrinfo",
+            return_value=[
+                (2, 1, 6, "", ("93.184.216.34", 443)),
+                (2, 1, 6, "", ("192.168.1.10", 443)),
+            ],
+        ):
+            with self.assertRaises(GitHubError):
+                self.client.download("https://cdn.example.net/file", self.tmp / "out.zip")
         self.session.get.assert_not_called()
 
     def test_rejects_https_to_http_redirect_and_cleans_partial(self):
