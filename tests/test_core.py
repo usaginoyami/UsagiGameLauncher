@@ -1,4 +1,5 @@
 import hashlib
+import json
 import io
 import os
 import stat
@@ -363,10 +364,24 @@ class Storage(unittest.TestCase):
 class FakeResp:
     def __init__(self, status=200, data=None, headers=None, text=""):
         self.status_code, self._data, self.headers, self.text = status, data, headers or {}, text
+        self.closed = False
         self.ok = 200 <= status < 300
 
     def json(self):
         return self._data
+
+    def iter_content(self, chunk_size):
+        if self._data is not None:
+            raw = json.dumps(self._data).encode("utf-8")
+            for offset in range(0, len(raw), chunk_size):
+                yield raw[offset:offset + chunk_size]
+        elif self.text:
+            raw = self.text.encode("utf-8")
+            for offset in range(0, len(raw), chunk_size):
+                yield raw[offset:offset + chunk_size]
+
+    def close(self):
+        self.closed = True
 
 
 class ApiCache(unittest.TestCase):
@@ -383,6 +398,30 @@ class ApiCache(unittest.TestCase):
         self.assertEqual(sess.get.call_args_list[1].kwargs["headers"]["If-None-Match"], 'W/"1"')
         self.assertEqual(c.rate_remaining, 50)
         self.assertEqual(sess.headers["Authorization"], "Bearer tok")
+
+    def test_api_response_is_bounded_and_closed(self):
+        class HugeResponse(FakeResp):
+            def iter_content(self, _size):
+                yield b"x" * (5 * 1024 * 1024 + 1)
+        sess = mock.Mock()
+        sess.headers = {}
+        response = HugeResponse(200, {})
+        sess.get.return_value = response
+        with self.assertRaises(GitHubError):
+            GitHubClient("", session=sess).repo_info("o/r")
+        self.assertTrue(response.closed)
+        self.assertTrue(sess.get.call_args.kwargs["stream"])
+        self.assertFalse(sess.get.call_args.kwargs["allow_redirects"])
+
+    def test_api_redirect_is_not_followed_and_response_closed(self):
+        sess = mock.Mock()
+        sess.headers = {}
+        response = FakeResp(302, None, {"Location": "https://evil.example/"})
+        sess.get.return_value = response
+        with self.assertRaises(GitHubError):
+            GitHubClient("", session=sess).repo_info("o/r")
+        self.assertTrue(response.closed)
+        self.assertFalse(sess.get.call_args.kwargs["allow_redirects"])
 
     def test_rate_limit_without_cache_raises(self):
         sess = mock.Mock()

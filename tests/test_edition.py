@@ -207,6 +207,7 @@ class GitLab(unittest.TestCase):
                 r = requests.Response()
                 r.status_code = 200
                 r._content = b"[]" if "releases" in request.url else b'{"path_with_namespace":"g/p","star_count":3}'
+                r._content_consumed = True
                 r.headers["Content-Type"] = "application/json"
                 r.url = request.url
                 return r
