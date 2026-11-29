@@ -15,6 +15,7 @@ import lzma
 import os
 import shutil
 import stat
+import struct
 import tempfile
 import zipfile
 import zlib
@@ -86,16 +87,83 @@ def _regular_file_stat(path: Path):
     return info
 
 
-def _validate_open_zip(z: zipfile.ZipFile, path: Path) -> None:
-    """Confere que o ZIP aberto veio do arquivo regular selecionado, sem link/reparse point."""
+def _validate_open_file(fp, path: Path) -> None:
+    """Confere que o descritor aberto veio do arquivo regular selecionado."""
     try:
-        opened = os.fstat(z.fp.fileno())
+        opened = os.fstat(fp.fileno())
     except (AttributeError, OSError, ValueError) as e:
         raise BackupError("Não foi possível validar o arquivo de backup aberto.") from e
     current = _regular_file_stat(path)
     if (current is None or not stat.S_ISREG(opened.st_mode)
             or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino)):
         raise BackupError("O backup precisa ser um arquivo ZIP regular, sem links simbólicos ou arquivos especiais.")
+
+
+def _validate_open_zip(z: zipfile.ZipFile, path: Path) -> None:
+    """Confere novamente a origem do ZIP depois de abrir o leitor."""
+    _validate_open_file(z.fp, path)
+
+
+MAX_RESTORE_CENTRAL_DIR_BYTES = 64 * 1024 ** 2
+
+
+def _preflight_restore_zip(fp) -> None:
+    """Valida limites e estrutura do diretório central antes de ZipFile alocá-lo."""
+    endrec = zipfile._EndRecData(fp)
+    if not endrec:
+        raise BackupError("O arquivo não contém um diretório ZIP válido.")
+
+    entry_count = endrec[zipfile._ECD_ENTRIES_TOTAL]
+    entries_on_disk = endrec[zipfile._ECD_ENTRIES_THIS_DISK]
+    central_size = endrec[zipfile._ECD_SIZE]
+    central_offset = endrec[zipfile._ECD_OFFSET]
+    if (not isinstance(entry_count, int) or not isinstance(entries_on_disk, int)
+            or not isinstance(central_size, int) or not isinstance(central_offset, int)
+            or min(entry_count, entries_on_disk, central_size, central_offset) < 0):
+        raise BackupError("O diretório central do ZIP contém limites inválidos.")
+    if entry_count != entries_on_disk:
+        raise BackupError("Backups ZIP divididos em vários discos não são suportados.")
+    if entry_count > MAX_RESTORE_ENTRIES:
+        raise BackupError("O backup contém arquivos demais.")
+    if central_size > MAX_RESTORE_CENTRAL_DIR_BYTES:
+        raise BackupError("O diretório central do backup é grande demais.")
+
+    concat = endrec[zipfile._ECD_LOCATION] - central_size - central_offset
+    if endrec[zipfile._ECD_SIGNATURE] == zipfile.stringEndArchive64:
+        concat -= zipfile.sizeEndCentDir64 + zipfile.sizeEndCentDir64Locator
+    start_dir = central_offset + concat
+    fp.seek(0, os.SEEK_END)
+    file_size = fp.tell()
+    if start_dir < 0 or start_dir > file_size or central_size > file_size - start_dir:
+        raise BackupError("O diretório central do backup está fora dos limites do arquivo.")
+
+    fp.seek(start_dir)
+    consumed = 0
+    actual_entries = 0
+    while consumed < central_size:
+        if actual_entries >= MAX_RESTORE_ENTRIES:
+            raise BackupError("O backup contém arquivos demais.")
+        if central_size - consumed < zipfile.sizeCentralDir:
+            raise BackupError("O diretório central do backup está truncado.")
+        fixed = fp.read(zipfile.sizeCentralDir)
+        if len(fixed) != zipfile.sizeCentralDir:
+            raise BackupError("O diretório central do backup está truncado.")
+        centdir = struct.unpack(zipfile.structCentralDir, fixed)
+        if centdir[zipfile._CD_SIGNATURE] != zipfile.stringCentralDir:
+            raise BackupError("O diretório central do backup contém uma entrada inválida.")
+        variable_size = (centdir[zipfile._CD_FILENAME_LENGTH]
+                         + centdir[zipfile._CD_EXTRA_FIELD_LENGTH]
+                         + centdir[zipfile._CD_COMMENT_LENGTH])
+        record_size = zipfile.sizeCentralDir + variable_size
+        if record_size > central_size - consumed:
+            raise BackupError("Uma entrada do diretório central excede os limites do ZIP.")
+        fp.seek(variable_size, os.SEEK_CUR)
+        consumed += record_size
+        actual_entries += 1
+
+    if consumed != central_size or actual_entries != entry_count:
+        raise BackupError("A quantidade de entradas do diretório central não confere.")
+    fp.seek(0)
 
 
 def _walk(folder: Path):
@@ -339,81 +407,84 @@ def _restore_archive(backup_zip: Path, target: Path) -> int:
     target = Path(target)
     backup_zip = Path(backup_zip)
     n = total = 0
-    with zipfile.ZipFile(backup_zip) as z:
-        _validate_open_zip(z, backup_zip)
-        if not _safe_backup_dir(target, create=True):
-            raise BackupError("A pasta de destino da restauração não é segura ou contém links simbólicos.")
-        root = target.resolve(strict=True)
-        infos = z.infolist()
-        if len(infos) > MAX_RESTORE_ENTRIES:
-            raise BackupError("O backup contém arquivos demais.")
-        safe_infos = []
-        seen: set[str] = set()
-        for info in infos:
-            name = info.filename.replace("\\", "/")
-            parts = name.split("/")
-            if (not name or name.startswith("/") or name.startswith("//")
-                    or "\\x00" in name or ":" in name
-                    or any(part in ("", ".", "..") for part in parts[:-1])):
-                continue
-            clean = name.rstrip("/")
-            clean_parts = clean.split("/")
-            if (not clean or any(part in ("", ".", "..") for part in clean_parts)
-                    or any(not _windows_restore_component_safe(part) for part in clean_parts)):
-                continue
-            mode = (info.external_attr >> 16) & 0o170000
-            if mode in (0o120000, 0o060000):
-                continue
-            if info.is_dir():
-                continue
-            key_parts = [part.casefold() for part in clean_parts]
-            key = "/".join(key_parts)
-            if (key in seen or any("/".join(key_parts[:i]) in seen for i in range(1, len(key_parts)))
-                    or any(existing.startswith(key + "/") for existing in seen)):
-                raise BackupError(f"O backup contém caminhos duplicados ou conflitantes: {name}")
-            seen.add(key)
-            if info.file_size < 0 or info.file_size > MAX_RESTORE_FILE_BYTES:
-                raise BackupError(f"Arquivo grande demais no backup: {name}")
-            total += info.file_size
-            if total > MAX_RESTORE_TOTAL_BYTES:
-                raise BackupError("O conteúdo do backup excede o limite seguro de 20 GiB.")
-            safe_infos.append((info, clean.split("/")))
+    with backup_zip.open("rb") as raw:
+        _validate_open_file(raw, backup_zip)
+        _preflight_restore_zip(raw)
+        with zipfile.ZipFile(raw) as z:
+            _validate_open_zip(z, backup_zip)
+            if not _safe_backup_dir(target, create=True):
+                raise BackupError("A pasta de destino da restauração não é segura ou contém links simbólicos.")
+            root = target.resolve(strict=True)
+            infos = z.infolist()
+            if len(infos) > MAX_RESTORE_ENTRIES:
+                raise BackupError("O backup contém arquivos demais.")
+            safe_infos = []
+            seen: set[str] = set()
+            for info in infos:
+                name = info.filename.replace("\\", "/")
+                parts = name.split("/")
+                if (not name or name.startswith("/") or name.startswith("//")
+                        or "\\x00" in name or ":" in name
+                        or any(part in ("", ".", "..") for part in parts[:-1])):
+                    continue
+                clean = name.rstrip("/")
+                clean_parts = clean.split("/")
+                if (not clean or any(part in ("", ".", "..") for part in clean_parts)
+                        or any(not _windows_restore_component_safe(part) for part in clean_parts)):
+                    continue
+                mode = (info.external_attr >> 16) & 0o170000
+                if mode in (0o120000, 0o060000):
+                    continue
+                if info.is_dir():
+                    continue
+                key_parts = [part.casefold() for part in clean_parts]
+                key = "/".join(key_parts)
+                if (key in seen or any("/".join(key_parts[:i]) in seen for i in range(1, len(key_parts)))
+                        or any(existing.startswith(key + "/") for existing in seen)):
+                    raise BackupError(f"O backup contém caminhos duplicados ou conflitantes: {name}")
+                seen.add(key)
+                if info.file_size < 0 or info.file_size > MAX_RESTORE_FILE_BYTES:
+                    raise BackupError(f"Arquivo grande demais no backup: {name}")
+                total += info.file_size
+                if total > MAX_RESTORE_TOTAL_BYTES:
+                    raise BackupError("O conteúdo do backup excede o limite seguro de 20 GiB.")
+                safe_infos.append((info, clean.split("/")))
 
-        restored = 0
-        for info, parts in safe_infos:
-            dest = root.joinpath(*parts)
-            if not _restore_destination_safe(root, dest):
-                continue
-            if dest.exists() and dest.is_dir():
-                continue
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            # Escreve em arquivo exclusivo no mesmo diretório e publica por replace.
-            # Assim, um link criado no destino após a validação nunca é seguido.
-            fd, tmp_name = tempfile.mkstemp(prefix=".usagi-restore-", suffix=".tmp", dir=dest.parent)
-            tmp = Path(tmp_name)
-            written = 0
-            try:
-                with os.fdopen(fd, "wb") as out, z.open(info) as src:
-                    while chunk := src.read(1024 * 1024):
-                        written += len(chunk)
-                        restored += len(chunk)
-                        if written > info.file_size or written > MAX_RESTORE_FILE_BYTES or restored > MAX_RESTORE_TOTAL_BYTES:
-                            raise BackupError("O conteúdo real do backup excede os limites de segurança.")
-                        out.write(chunk)
-                    out.flush()
-                    os.fsync(out.fileno())
-                if written != info.file_size:
-                    raise BackupError(f"Tamanho inesperado no arquivo do backup: {info.filename}")
+            restored = 0
+            for info, parts in safe_infos:
+                dest = root.joinpath(*parts)
                 if not _restore_destination_safe(root, dest):
-                    raise BackupError("A pasta ou o arquivo de destino mudou durante a restauração.")
-                os.replace(tmp, dest)
-            except BaseException:
+                    continue
+                if dest.exists() and dest.is_dir():
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                # Escreve em arquivo exclusivo no mesmo diretório e publica por replace.
+                # Assim, um link criado no destino após a validação nunca é seguido.
+                fd, tmp_name = tempfile.mkstemp(prefix=".usagi-restore-", suffix=".tmp", dir=dest.parent)
+                tmp = Path(tmp_name)
+                written = 0
                 try:
-                    tmp.unlink()
-                except OSError:
-                    pass
-                raise
-            n += 1
+                    with os.fdopen(fd, "wb") as out, z.open(info) as src:
+                        while chunk := src.read(1024 * 1024):
+                            written += len(chunk)
+                            restored += len(chunk)
+                            if written > info.file_size or written > MAX_RESTORE_FILE_BYTES or restored > MAX_RESTORE_TOTAL_BYTES:
+                                raise BackupError("O conteúdo real do backup excede os limites de segurança.")
+                            out.write(chunk)
+                        out.flush()
+                        os.fsync(out.fileno())
+                    if written != info.file_size:
+                        raise BackupError(f"Tamanho inesperado no arquivo do backup: {info.filename}")
+                    if not _restore_destination_safe(root, dest):
+                        raise BackupError("A pasta ou o arquivo de destino mudou durante a restauração.")
+                    os.replace(tmp, dest)
+                except BaseException:
+                    try:
+                        tmp.unlink()
+                    except OSError:
+                        pass
+                    raise
+                n += 1
     return n
 
 
