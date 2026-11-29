@@ -3,6 +3,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import requests
@@ -38,7 +39,7 @@ class Net:
     def __init__(self, routes):
         self.routes, self.calls = routes, []
 
-    def get(self, url, params=None, headers=None, timeout=None, stream=False):
+    def get(self, url, params=None, headers=None, timeout=None, stream=False, allow_redirects=True):
         self.calls.append((url, dict(headers or {})))
         for part, resp in self.routes:
             if part in url:
@@ -114,6 +115,14 @@ class Helpers(unittest.TestCase):
 
 
 class Finder(unittest.TestCase):
+    def setUp(self):
+        dns = mock.patch(
+            "usagi_launcher.github_api.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 443))],
+        )
+        dns.start()
+        self.addCleanup(dns.stop)
+
     def test_wikipedia_skips_unrelated_result(self):
         net = Net([("wikipedia.org/w/api.php", wiki({
             "1": {"title": "Outro Jogo Qualquer", "index": 1, "thumbnail": {"source": "https://img/errada.png"}},
@@ -288,6 +297,34 @@ class Finder(unittest.TestCase):
                    ("x/p.png", Resp(body=b"<html>erro</html>"))])
         self.assertEqual(covers.CoverFinder(net).find(Entry("a/b", cover_title="Quest 64")), (None, False))
 
+    def test_cover_download_rejects_http_url(self):
+        net = Net([("", Resp(body=PNG))])
+        self.assertIsNone(covers.download_image(net, "http://images.example.com/a.png"))
+        self.assertEqual(net.calls, [])
+
+    def test_cover_download_rejects_private_dns(self):
+        net = Net([("", Resp(body=PNG))])
+        with mock.patch(
+            "usagi_launcher.github_api.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("192.168.1.20", 443))],
+        ):
+            self.assertIsNone(covers.download_image(net, "https://images.example.com/a.png"))
+        self.assertEqual(net.calls, [])
+
+    def test_cover_download_rejects_https_to_http_redirect(self):
+        net = Net([("start.png", Resp(
+            status=302, headers={"Location": "http://127.0.0.1/private.png"}))])
+        self.assertIsNone(covers.download_image(net, "https://images.example.com/start.png"))
+        self.assertEqual(len(net.calls), 1)
+
+    def test_cover_download_follows_valid_https_redirect(self):
+        net = Net([
+            ("start.png", Resp(status=302, headers={"Location": "https://cdn.example.net/final.png"})),
+            ("final.png", Resp(body=PNG)),
+        ])
+        self.assertEqual(covers.download_image(net, "https://images.example.com/start.png"), PNG)
+        self.assertEqual(len(net.calls), 2)
+
     def test_huge_image_rejected(self):
         net = Net([("x/big.png", Resp(body=PNG, headers={"Content-Length": str(covers.MAX_BYTES + 1)}))])
         self.assertIsNone(covers.download_image(net, "https://x/big.png"))
@@ -310,6 +347,12 @@ class Finder(unittest.TestCase):
 
 class Store(unittest.TestCase):
     def setUp(self):
+        dns = mock.patch(
+            "usagi_launcher.github_api.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 443))],
+        )
+        dns.start()
+        self.addCleanup(dns.stop)
         self.tmp = Path(tempfile.mkdtemp())
 
     def store(self, routes):

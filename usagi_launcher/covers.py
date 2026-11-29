@@ -19,9 +19,12 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
-from urllib.parse import quote
+from urllib.parse import quote, urljoin
 
 import requests
+
+from .errors import GitHubError
+from .github_api import GitHubClient
 
 UA = "UsagiGameLauncher/1.0 (+https://github.com/usaginoyami/UsagiGameLauncher)"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
@@ -103,20 +106,41 @@ def match_score(query: str, title: str) -> float:
 
 # ------------------------------------------------------------------ fontes
 def download_image(session, url: str) -> bytes | None:
-    r = session.get(url, stream=True, timeout=20, headers={"User-Agent": UA})
-    try:
-        if not r.ok:
+    """Baixa imagens apenas de destinos HTTPS públicos e valida cada redirect."""
+    current = url
+    response = None
+    for redirect_count in range(6):
+        try:
+            GitHubClient._validate_download_url(current)
+        except GitHubError:
             return None
-        length = r.headers.get("Content-Length")
+        response = session.get(
+            current, stream=True, timeout=(10, 20), headers={"User-Agent": UA},
+            allow_redirects=False,
+        )
+        if response.status_code not in (301, 302, 303, 307, 308):
+            break
+        location = response.headers.get("Location")
+        response.close()
+        if not location or redirect_count >= 5:
+            return None
+        current = urljoin(current, location)
+    else:
+        return None
+
+    try:
+        if not response.ok:
+            return None
+        length = response.headers.get("Content-Length")
         if length and length.isdigit() and int(length) > MAX_BYTES:
             return None
         buf = bytearray()
-        for chunk in r.iter_content(64 * 1024):
-            buf += chunk
+        for chunk in response.iter_content(64 * 1024):
+            buf.extend(chunk)
             if len(buf) > MAX_BYTES:
                 return None
     finally:
-        r.close()
+        response.close()
     data = bytes(buf)
     return data if sniff(data) else None
 
