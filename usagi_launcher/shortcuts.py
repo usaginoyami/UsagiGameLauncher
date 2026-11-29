@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -22,6 +23,113 @@ class ShortcutError(Exception):
 def _safe_file_name(name: str) -> str:
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", name).strip(" .")
     return re.sub(r"\s+", " ", cleaned)[:80] or "Jogo"
+
+
+def _is_link_or_reparse(path: Path) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    attrs = getattr(info, "st_file_attributes", 0)
+    return bool(attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def _reject_link(path: Path) -> None:
+    if _is_link_or_reparse(path):
+        raise ShortcutError(f"Por segurança, não vou acessar um link na pasta da Steam: {path.name}")
+
+
+def _require_directory(path: Path) -> None:
+    _reject_link(path)
+    try:
+        info = path.lstat()
+    except FileNotFoundError as e:
+        raise ShortcutError(f"Pasta da Steam não encontrada: {path.name}") from e
+    if not stat.S_ISDIR(info.st_mode):
+        raise ShortcutError(f"O caminho não é uma pasta normal: {path.name}")
+
+
+def _open_regular_read(path: Path):
+    _reject_link(path)
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ShortcutError(f"O arquivo de atalhos não é um arquivo normal: {path.name}")
+        return os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _read_shortcuts(path: Path) -> bytes | None:
+    _reject_link(path)
+    try:
+        stream = _open_regular_read(path)
+    except FileNotFoundError:
+        return None
+    with stream:
+        return stream.read()
+
+
+def _backup_shortcuts(source: Path) -> Path:
+    """Cria backup exclusivo; nunca substitui um backup já existente."""
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    for index in range(100):
+        suffix = f"-{index}" if index else ""
+        backup = source.with_name(f"shortcuts.vdf.usagi-{stamp}{suffix}.bak")
+        _reject_link(backup)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(backup, flags, 0o600)
+        except FileExistsError:
+            continue
+        try:
+            with _open_regular_read(source) as src:
+                with os.fdopen(fd, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                    dst.flush()
+                    os.fsync(dst.fileno())
+        except BaseException:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            try:
+                backup.unlink()
+            except OSError:
+                pass
+            raise
+        return backup
+    raise ShortcutError("Não foi possível criar um nome exclusivo para o backup da Steam.")
+
+
+def _write_shortcuts_atomic(target: Path, data: bytes) -> None:
+    """Escreve em temporário exclusivo e troca o destino atomicamente."""
+    _reject_link(target)
+    temp = target.with_suffix(".tmp")
+    _reject_link(temp)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(temp, flags, 0o600)
+    created = True
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        _reject_link(target)
+        os.replace(temp, target)
+        created = False
+    finally:
+        if created:
+            try:
+                temp.unlink()
+            except FileNotFoundError:
+                pass
 
 
 # ------------------------------------------------------------------ desktop
@@ -174,27 +282,43 @@ def add_to_steam(name: str, exe: str | os.PathLike, args: str = "", base: Path |
     exe = Path(exe)
     if not exe.is_file():
         raise ShortcutError("O executável do jogo não foi encontrado.")
-    base = base or steam_dir()
+    base = Path(base) if base is not None else steam_dir()
     if base is None:
         raise ShortcutError("Não encontrei a Steam neste computador.")
     if (steam_running() if running is None else running):
         raise ShortcutError("Feche a Steam antes de adicionar o jogo: ela regrava esse arquivo ao sair "
                             "e apagaria a mudança.")
-    users = [d for d in (base / "userdata").glob("*") if d.is_dir() and d.name.isdigit() and d.name != "0"]
+
+    _require_directory(base)
+    userdata = base / "userdata"
+    _require_directory(userdata)
+    users: list[Path] = []
+    with os.scandir(userdata) as entries:
+        for entry in entries:
+            if not entry.name.isdigit() or entry.name == "0":
+                continue
+            if entry.is_dir(follow_symlinks=False):
+                user = Path(entry.path)
+                _reject_link(user)
+                users.append(user)
     if not users:
         raise ShortcutError("Não achei nenhuma conta da Steam neste computador (abra a Steam uma vez).")
+
     changed: list[Path] = []
     for user in users:
-        target = user / "config" / "shortcuts.vdf"
-        data = target.read_bytes() if target.is_file() else None
+        _require_directory(user)
+        config = user / "config"
+        _reject_link(config)
+        if not config.exists():
+            config.mkdir()
+        _require_directory(config)
+        target = config / "shortcuts.vdf"
+        data = _read_shortcuts(target)
         new, added = add_to_vdf(data, name, str(exe), str(exe.parent), args)
         if not added:
             continue
-        target.parent.mkdir(parents=True, exist_ok=True)
         if data is not None:
-            shutil.copy2(target, target.with_name(f"shortcuts.vdf.usagi-{datetime.now():%Y%m%d-%H%M%S}.bak"))
-        tmp = target.with_suffix(".tmp")
-        tmp.write_bytes(new)
-        os.replace(tmp, target)
+            _backup_shortcuts(target)
+        _write_shortcuts_atomic(target, new)
         changed.append(target)
     return changed
