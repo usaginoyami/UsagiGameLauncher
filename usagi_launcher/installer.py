@@ -4,6 +4,7 @@ import os
 import hashlib
 import re
 import shutil
+import stat
 import tempfile
 import threading
 import zipfile
@@ -232,69 +233,144 @@ def safe_extract_7z(archive: Path, dest: Path, progress: Callable[[int, int], No
         raise InstallError("Este jogo usa .7z. Instale o suporte com: pip install py7zr") from e
     dest = _ensure_real_directory(Path(dest))
     try:
-        with py7zr.SevenZipFile(archive, max_extract_size=MAX_UNPACKED_BYTES) as z:
-            infos = z.list()
-            entries: list[tuple[str, int]] = []
-            validated_entries: list[tuple[str, int, Path, bool]] = []
-            path_types: dict[str, bool] = {}
-            for info in infos:
-                name = str(getattr(info, "filename", "") or "")
-                is_dir = bool(getattr(info, "is_directory", False))
-                is_file = bool(getattr(info, "is_file", False))
-                if getattr(info, "is_symlink", False) or getattr(info, "is_junction", False):
-                    raise InstallError(f"Links não são permitidos dentro do 7z: {name}")
-                # py7zr marca sockets, devices e outros membros especiais com todos os
-                # indicadores de tipo falsos. Só arquivos comuns e diretórios são aceitos.
-                if not is_dir and not is_file:
-                    raise InstallError(f"Tipo de arquivo não permitido dentro do 7z: {name}")
-                size = int(getattr(info, "uncompressed", 0) or 0)
-                entries.append((name, size))
-                target, _ = _validated_member_path(dest, name, "7z", is_dir_hint=is_dir)
-                key = target.relative_to(dest).as_posix().casefold()
-                path_types[key] = is_dir
-                validated_entries.append((name, size, target, is_dir))
-                if target.exists():
-                    if is_dir and target.is_dir() and not target.is_symlink():
-                        pass
-                    else:
-                        raise InstallError(f"Destino já contém um arquivo: {target}")
+        # Nunca deixe o py7zr gravar diretamente na pasta de instalação. A extração
+        # ocorre em uma área temporária isolada; só copiamos arquivos regulares
+        # depois de validar a árvore efetivamente criada.
+        with tempfile.TemporaryDirectory(prefix="usagi-7z-") as staging_name:
+            staging = Path(staging_name)
+            with py7zr.SevenZipFile(archive, max_extract_size=MAX_UNPACKED_BYTES) as z:
+                infos = z.list()
+                entries: list[tuple[str, int]] = []
+                validated_entries: list[tuple[str, int, Path, bool]] = []
+                path_types: dict[str, bool] = {}
+                for info in infos:
+                    name = str(getattr(info, "filename", "") or "")
+                    is_dir = bool(getattr(info, "is_directory", False))
+                    is_file = bool(getattr(info, "is_file", False))
+                    if getattr(info, "is_symlink", False) or getattr(info, "is_junction", False):
+                        raise InstallError(f"Links não são permitidos dentro do 7z: {name}")
+                    if not is_dir and not is_file:
+                        raise InstallError(f"Tipo de arquivo não permitido dentro do 7z: {name}")
+                    size = int(getattr(info, "uncompressed", 0) or 0)
+                    entries.append((name, size))
+                    target, _ = _validated_member_path(dest, name, "7z", is_dir_hint=is_dir)
+                    relative = target.relative_to(dest)
+                    key = relative.as_posix().casefold()
+                    if key in path_types:
+                        raise InstallError(f"O 7z contém caminhos duplicados: {name}")
+                    path_types[key] = is_dir
+                    validated_entries.append((name, size, relative, is_dir))
+                    if target.exists():
+                        if is_dir and target.is_dir() and not _is_link_or_junction(target):
+                            pass
+                        else:
+                            raise InstallError(f"Destino já contém um arquivo: {target}")
 
-            total = _check_archive_limits(entries, "7z")
-            # Impede colisões como um arquivo "data" junto de "data/game.exe".
-            directory_ancestors: set[str] = set()
-            file_paths = {key for key, is_dir in path_types.items() if not is_dir}
-            for key in path_types:
+                total = _check_archive_limits(entries, "7z")
+                directory_ancestors: set[str] = set()
+                file_paths = {key for key, is_dir in path_types.items() if not is_dir}
+                for key in path_types:
+                    parts = key.split("/")
+                    directory_ancestors.update("/".join(parts[:i]) for i in range(1, len(parts)))
+                if file_paths & directory_ancestors:
+                    raise InstallError("O 7z contém conflito entre arquivos e diretórios.")
+
+                if cancel is not None and cancel.is_set():
+                    raise Cancelled()
+                z.extractall(path=staging)
+
+            # Inspeciona a árvore real, não apenas os metadados declarados no arquivo.
+            actual_files: set[str] = set()
+            actual_dirs: set[str] = set()
+            for base, dirnames, filenames in os.walk(staging, followlinks=False):
+                parent = Path(base)
+                for name in list(dirnames):
+                    path = parent / name
+                    if _is_link_or_junction(path) or not path.is_dir():
+                        raise InstallError(f"Diretório extraído inválido no 7z: {name}")
+                    actual_dirs.add(path.relative_to(staging).as_posix().casefold())
+                for name in filenames:
+                    path = parent / name
+                    try:
+                        info = path.lstat()
+                    except OSError as e:
+                        raise InstallError(f"Arquivo extraído inválido no 7z: {name}") from e
+                    attrs = getattr(info, "st_file_attributes", 0)
+                    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+                    if (not stat.S_ISREG(info.st_mode) or _is_link_or_junction(path)
+                            or attrs & reparse):
+                        raise InstallError(f"Arquivo não regular ou link extraído do 7z: {name}")
+                    actual_files.add(path.relative_to(staging).as_posix().casefold())
+
+            expected_files = {rel.as_posix().casefold() for _, _, rel, is_dir in validated_entries if not is_dir}
+            expected_dirs = {rel.as_posix().casefold() for _, _, rel, is_dir in validated_entries if is_dir}
+            for key in list(expected_files):
                 parts = key.split("/")
-                directory_ancestors.update("/".join(parts[:i]) for i in range(1, len(parts)))
-            if file_paths & directory_ancestors:
-                raise InstallError("O 7z contém conflito entre arquivos e diretórios.")
+                expected_dirs.update("/".join(parts[:i]) for i in range(1, len(parts)))
+            if actual_files != expected_files or actual_dirs != expected_dirs:
+                raise InstallError("A árvore extraída do 7z não corresponde aos membros validados.")
 
-            if cancel is not None and cancel.is_set():
-                raise Cancelled()
-            z.extractall(path=dest)
-            if cancel is not None and cancel.is_set():
-                raise Cancelled()
-
-            # Confere o conteúdo efetivamente gravado; o limite max_extract_size do
-            # py7zr também interrompe a descompressão assim que o teto é ultrapassado.
-            actual_total = 0
-            for name, expected_size, target, is_dir in validated_entries:
+            done = 0
+            for name, expected_size, relative, is_dir in validated_entries:
+                if cancel is not None and cancel.is_set():
+                    raise Cancelled()
+                target = dest / relative
                 if is_dir:
+                    _ensure_real_directory(target)
                     continue
+                source = staging / relative
                 try:
-                    actual_size = target.stat().st_size
+                    before = source.lstat()
                 except OSError as e:
                     raise InstallError(f"Arquivo não foi extraído corretamente: {name}") from e
-                if actual_size != expected_size or actual_size > MAX_ARCHIVE_FILE_BYTES:
-                    raise InstallError(f"Tamanho inesperado no arquivo 7z: {name}")
-                actual_total += actual_size
-                if actual_total > MAX_UNPACKED_BYTES:
-                    raise InstallError("O conteúdo real do 7z excede o limite de segurança.")
-            if progress:
-                progress(actual_total, total)
+                if not stat.S_ISREG(before.st_mode) or _is_link_or_junction(source):
+                    raise InstallError(f"Arquivo temporário inválido no 7z: {name}")
+                flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+                try:
+                    source_fd = os.open(source, flags)
+                except OSError as e:
+                    raise InstallError(f"Não foi possível abrir o arquivo temporário do 7z: {name}") from e
+                try:
+                    opened = os.fstat(source_fd)
+                    if (not stat.S_ISREG(opened.st_mode)
+                            or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino)):
+                        raise InstallError(f"Arquivo temporário mudou durante a validação: {name}")
+                    _ensure_real_directory(target.parent)
+                    _validated_member_path(dest, relative.as_posix(), "7z", is_dir_hint=False)
+                    _ensure_real_directory(target.parent)
+                    out_fd = os.open(
+                        target,
+                        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0),
+                        0o666,
+                    )
+                    written = 0
+                    try:
+                        with os.fdopen(source_fd, "rb", closefd=False) as src, os.fdopen(out_fd, "wb") as out:
+                            while chunk := src.read(1 << 20):
+                                if cancel is not None and cancel.is_set():
+                                    raise Cancelled()
+                                written += len(chunk)
+                                done += len(chunk)
+                                if (written > expected_size or written > MAX_ARCHIVE_FILE_BYTES
+                                        or done > MAX_UNPACKED_BYTES):
+                                    raise InstallError("O conteúdo real do 7z excede os limites de segurança.")
+                                out.write(chunk)
+                                if progress:
+                                    progress(done, total)
+                        if written != expected_size:
+                            raise InstallError(f"Tamanho inesperado no arquivo 7z: {name}")
+                    except BaseException:
+                        try:
+                            target.unlink()
+                        except OSError:
+                            pass
+                        raise
+                finally:
+                    os.close(source_fd)
+            if progress and total == 0:
+                progress(0, 0)
     except getattr(py7zr, "DecompressionBombError", type("_NoBombError", (Exception,), {})) as e:
         raise InstallError("O conteúdo descompactado do 7z excede o limite seguro de 20 GiB.") from e
-
 
 def extract(archive: Path, dest: Path, progress: Callable[[int, int], None] | None = None,
             cancel: threading.Event | None = None) -> None:
