@@ -366,12 +366,45 @@ def repair(client: GitHubClient, release: Release, asset: Asset, folder: Path, d
         extract(archive, tmp, rep("Extraindo"), cancel)
         if progress:
             progress("Recolocando arquivos", 0, 0)
-        n = 0
-        for src in sorted(p for p in tmp.rglob("*") if p.is_file() and not p.is_symlink()):
+        # Valida toda a árvore de destino antes de sobrescrever qualquer arquivo.
+        # Um link/junction preexistente poderia redirecionar a cópia para fora do jogo.
+        if backup._is_link_or_junction(folder) or not folder.is_dir():
+            raise InstallError("A pasta de instalação é inválida ou contém um link.")
+        absolute = folder.absolute()
+        current = Path(absolute.anchor)
+        for part in absolute.parts[1:]:
+            current = current / part
+            if backup._is_link_or_junction(current):
+                raise InstallError(f"A pasta de instalação contém um link ou junction: {current}")
+        root = absolute.resolve()
+        pending: list[tuple[Path, Path, Path]] = []
+        for src in sorted(p for p in tmp.rglob("*") if p.is_file()):
+            if backup._is_link_or_junction(src) or backup._regular_file_stat(src) is None:
+                raise InstallError(f"Arquivo temporário de reparo inválido: {src.name}")
             rel = src.relative_to(tmp)
-            dest = folder / rel
-            if dest.exists() and backup.classify(rel) == "save":
-                continue
+            if rel.is_absolute() or any(part in ("", ".", "..") for part in rel.parts):
+                raise InstallError("O pacote contém um caminho inválido durante o reparo.")
+            dest = root / rel
+            if not _inside(root, dest.resolve()):
+                raise InstallError("O destino do reparo sai da pasta de instalação.")
+            parent = root
+            for part in rel.parts[:-1]:
+                parent = parent / part
+                if backup._is_link_or_junction(parent):
+                    raise InstallError(f"O destino do reparo contém um link ou junction: {parent}")
+                if parent.exists() and not parent.is_dir():
+                    raise InstallError(f"O destino do reparo não é uma pasta: {parent}")
+            if backup._is_link_or_junction(dest):
+                raise InstallError(f"O arquivo de destino é um link ou junction: {dest}")
+            if dest.exists():
+                if backup._regular_file_stat(dest) is None:
+                    raise InstallError(f"O destino não é um arquivo regular: {dest}")
+                if backup.classify(rel) == "save":
+                    continue
+            pending.append((src, dest, rel))
+
+        n = 0
+        for src, dest, _rel in pending:
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dest)
             n += 1
