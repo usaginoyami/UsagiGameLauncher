@@ -43,6 +43,31 @@ def _is_link_or_junction(path: Path) -> bool:
         return True
 
 
+def _safe_backup_dir(path: Path, create: bool = False) -> bool:
+    """Aceita diretórios de backup reais, sem symlinks/junctions em nenhum componente."""
+    path = Path(path)
+    if not path.is_absolute():
+        return False
+    try:
+        current = Path(path.anchor)
+        for part in path.parts[1:]:
+            current = current / part
+            if _is_link_or_junction(current):
+                return False
+            if current.exists() and not current.is_dir():
+                return False
+        if create:
+            path.mkdir(parents=True, exist_ok=True)
+        current = Path(path.anchor)
+        for part in path.parts[1:]:
+            current = current / part
+            if _is_link_or_junction(current) or not current.is_dir():
+                return False
+        return True
+    except (OSError, RuntimeError):
+        return False
+
+
 def _regular_file_stat(path: Path):
     """Retorna lstat apenas para arquivos regulares; links e arquivos especiais são ignorados."""
     try:
@@ -183,7 +208,8 @@ def make_backup(old_folder: Path, backups_dir: Path, label: str) -> Path | None:
     if not rels:
         return None
     backups_dir = Path(backups_dir)
-    backups_dir.mkdir(parents=True, exist_ok=True)
+    if not _safe_backup_dir(backups_dir, create=True):
+        raise OSError("A pasta de backups não é segura ou contém links simbólicos.")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in label)[:40] or "versao"
     dest = backups_dir / f"{stamp}_{safe}.zip"
@@ -211,7 +237,11 @@ def make_backup(old_folder: Path, backups_dir: Path, label: str) -> Path | None:
 
 
 def prune(backups_dir: Path, keep: int = KEEP_BACKUPS) -> None:
-    zips = sorted(Path(backups_dir).glob("*.zip"), key=lambda p: p.name, reverse=True)
+    backups_dir = Path(backups_dir)
+    if not _safe_backup_dir(backups_dir):
+        return
+    zips = sorted((p for p in backups_dir.glob("*.zip")
+                   if _regular_file_stat(p) is not None), key=lambda p: p.name, reverse=True)
     for old in zips[keep:]:
         try:
             old.unlink()
@@ -340,7 +370,11 @@ def restore(backup_zip: Path, target: Path) -> int:
 
 
 def list_backups(backups_dir: Path) -> list[Path]:
-    return sorted(Path(backups_dir).glob("*.zip"), key=lambda p: p.name, reverse=True)
+    backups_dir = Path(backups_dir)
+    if not _safe_backup_dir(backups_dir):
+        return []
+    return sorted((p for p in backups_dir.glob("*.zip")
+                   if _regular_file_stat(p) is not None), key=lambda p: p.name, reverse=True)
 
 
 # ------------------------------------------------------------ backup manual
