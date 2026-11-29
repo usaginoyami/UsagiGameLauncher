@@ -19,7 +19,8 @@ from .jsonio import load_json, save_json
 API = "https://api.github.com"
 USER_AGENT = "UsagiGameLauncher/1.0"
 MAX_CACHE_ENTRIES = 400
-MAX_DOWNLOAD_BYTES = 20 * 1024 ** 3  # limite para evitar consumo ilimitado de disco
+MAX_DOWNLOAD_BYTES = 20 * 1024 ** 3
+MAX_API_RESPONSE_BYTES = 5 * 1024 * 1024  # limite para evitar consumo ilimitado de disco
 
 
 @dataclass
@@ -74,6 +75,20 @@ def pick_release(releases: list[dict], allow_prerelease: bool = True) -> Release
         for r in live:
             return parse_release(r)
     return None
+
+
+def _read_bounded_response(response, limit: int = MAX_API_RESPONSE_BYTES) -> bytes:
+    """Lê uma resposta HTTP em streaming com limite rígido de memória."""
+    length = response.headers.get("Content-Length")
+    if length and length.isdigit() and int(length) > limit:
+        raise GitHubError("A resposta da API excede o limite seguro.")
+    content = bytearray()
+    for chunk in response.iter_content(64 * 1024):
+        if chunk:
+            content.extend(chunk)
+            if len(content) > limit:
+                raise GitHubError("A resposta da API excede o limite seguro.")
+    return bytes(content)
 
 
 class GitHubClient:
@@ -137,39 +152,56 @@ class GitHubClient:
         if entry and entry.get("etag"):
             headers["If-None-Match"] = entry["etag"]
         try:
-            r = self.session.get(base + path, params=params, headers=headers, timeout=20)
+            r = self.session.get(
+                base + path, params=params, headers=headers, timeout=(10, 20),
+                stream=True, allow_redirects=False,
+            )
         except requests.RequestException as e:
-            if entry:  # offline: usa o último resultado conhecido
+            if entry:
                 return entry["data"]
             raise GitHubError(f"Sem conexão com o GitHub: {e}") from e
 
-        remaining = r.headers.get("X-RateLimit-Remaining")
-        if remaining is not None and remaining.isdigit():
-            self.rate_remaining = int(remaining)
+        try:
+            remaining = r.headers.get("X-RateLimit-Remaining")
+            if remaining is not None and remaining.isdigit():
+                self.rate_remaining = int(remaining)
 
-        if r.status_code == 304 and entry:
-            entry["ts"] = time.time()
-            return entry["data"]
-        limited = r.status_code == 429 or (
-            r.status_code == 403
-            and (remaining == "0" or "rate limit" in r.text.lower())
-        )
-        if limited:
-            if entry:
+            if r.status_code == 304 and entry:
+                entry["ts"] = time.time()
                 return entry["data"]
-            reset = r.headers.get("X-RateLimit-Reset", "0")
-            raise RateLimitError(int(reset) if reset.isdigit() else 0)
-        if r.status_code == 404:
-            raise NotFoundError(f"Não encontrado: {path}")
-        if not r.ok:
-            raise GitHubError(f"GitHub respondeu {r.status_code} em {path}")
 
-        data = r.json()
-        etag = r.headers.get("ETag")
-        if etag:
-            with self._lock:
-                self._cache[key] = {"etag": etag, "ts": time.time(), "data": data}
-        return data
+            if r.status_code == 429 or (r.status_code == 403 and remaining == "0"):
+                if entry:
+                    return entry["data"]
+                reset = r.headers.get("X-RateLimit-Reset", "0")
+                raise RateLimitError(int(reset) if reset.isdigit() else 0)
+
+            if r.status_code == 404:
+                raise NotFoundError(f"Não encontrado: {path}")
+            if not r.ok:
+                try:
+                    error_text = _read_bounded_response(r, 64 * 1024).decode("utf-8", "replace")
+                except GitHubError:
+                    error_text = ""
+                if r.status_code == 403 and "rate limit" in error_text.lower():
+                    if entry:
+                        return entry["data"]
+                    reset = r.headers.get("X-RateLimit-Reset", "0")
+                    raise RateLimitError(int(reset) if reset.isdigit() else 0)
+                raise GitHubError(f"GitHub respondeu {r.status_code} em {path}")
+
+            try:
+                data = json.loads(_read_bounded_response(r))
+            except (ValueError, UnicodeDecodeError) as e:
+                raise GitHubError(f"Resposta JSON inválida da API em {path}.") from e
+
+            etag = r.headers.get("ETag")
+            if etag:
+                with self._lock:
+                    self._cache[key] = {"etag": etag, "ts": time.time(), "data": data}
+            return data
+        finally:
+            r.close()
 
     # ------------------------------------------------------------ endpoints
     def repo_info(self, full_name: str) -> dict:
