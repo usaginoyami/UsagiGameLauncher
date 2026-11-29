@@ -374,7 +374,7 @@ class ManualBackup(unittest.TestCase):
             planted.symlink_to(outside)
         except (OSError, NotImplementedError):
             self.skipTest("sem suporte a symlink")
-        result, _ = backup.make_manual_backup(self.old, dest, full=True)
+        result, _ = backup.make_manual_backup(self.game, dest, full=True)
         self.assertEqual(result, dest)
         self.assertEqual(outside.read_bytes(), b"KEEP")
         self.assertTrue(planted.is_symlink())
