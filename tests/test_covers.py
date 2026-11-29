@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import tempfile
@@ -19,8 +20,9 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 class Resp:
     def __init__(self, status=200, data=None, body=b"", headers=None):
         self.status_code, self.ok = status, 200 <= status < 300
-        self._data, self.content, self.headers = data, body, headers or {}
+        self._data, self.content, self.headers = data, (body if body else (json.dumps(data).encode("utf-8") if data is not None else b"")), headers or {}
         self.text = body.decode("utf-8", "ignore")
+        self.closed = False
 
     def json(self):
         return self._data
@@ -30,17 +32,18 @@ class Resp:
             yield self.content[i:i + n]
 
     def close(self):
-        pass
+        self.closed = True
 
 
 class Net:
     """Sessão falsa: a primeira rota cujo trecho aparece na URL responde."""
 
     def __init__(self, routes):
-        self.routes, self.calls = routes, []
+        self.routes, self.calls, self.request_options = routes, [], []
 
     def get(self, url, params=None, headers=None, timeout=None, stream=False, allow_redirects=True):
         self.calls.append((url, dict(headers or {})))
+        self.request_options.append((url, stream, allow_redirects))
         for part, resp in self.routes:
             if part in url:
                 if isinstance(resp, Exception):
@@ -49,8 +52,9 @@ class Net:
         return Resp(404)
 
 
-def _post(self, url, params=None, headers=None, timeout=None, data=None):
+def _post(self, url, params=None, headers=None, timeout=None, data=None, stream=False, allow_redirects=True):
     self.calls.append((url, dict(headers or {}), params, data))
+    self.request_options.append((url, stream, allow_redirects))
     for part, resp in self.routes:
         if part in url:
             return resp
@@ -122,6 +126,25 @@ class Finder(unittest.TestCase):
         )
         dns.start()
         self.addCleanup(dns.stop)
+
+    def test_metadata_json_is_bounded_and_closes_response(self):
+        oversized = Resp(body=b"x" * (covers.MAX_METADATA_BYTES + 1))
+        self.assertIsNone(covers._bounded_json(oversized))
+        self.assertTrue(oversized.closed)
+
+    def test_metadata_requests_disable_redirects_and_stream(self):
+        net = Net([("wikipedia.org", wiki({}))])
+        self.assertIsNone(covers.find_wikipedia(net, "Banjo-Kazooie"))
+        self.assertTrue(net.request_options)
+        self.assertTrue(all(stream and not redirects for _, stream, redirects in net.request_options))
+
+    def test_metadata_redirect_response_is_not_followed(self):
+        net = Net([("wikipedia.org", Resp(status=302, headers={
+            "Location": "https://127.0.0.1/private",
+        }))])
+        self.assertIsNone(covers.find_wikipedia(net, "Banjo-Kazooie"))
+        self.assertEqual(len(net.calls), 1)
+        self.assertTrue(net.calls[0][0].startswith("https://en.wikipedia.org/"))
 
     def test_wikipedia_skips_unrelated_result(self):
         net = Net([("wikipedia.org/w/api.php", wiki({
@@ -200,10 +223,10 @@ class Finder(unittest.TestCase):
 
     def _igdb_net(self, games, seen):
         class N(Net):
-            def post(self_, url, params=None, headers=None, timeout=None, data=None):
+            def post(self_, url, params=None, headers=None, timeout=None, data=None, stream=False, allow_redirects=True):
                 if "api.igdb.com" in url:
                     seen.append(data)
-                return super().post(url, params=params, headers=headers, timeout=timeout, data=data)
+                return super().post(url, params=params, headers=headers, timeout=timeout, data=data, stream=stream, allow_redirects=allow_redirects)
         return N([("id.twitch.tv", Resp(data={"access_token": "T", "expires_in": 9999})),
                   ("api.igdb.com", Resp(data=games)),
                   ("t_cover_big/ok.jpg", Resp(body=PNG))])
@@ -241,7 +264,7 @@ class Finder(unittest.TestCase):
     def test_candidates_platform_first_then_rest_deduped(self):
         class N(Net):
             n = 0
-            def post(self_, url, params=None, headers=None, timeout=None, data=None):
+            def post(self_, url, params=None, headers=None, timeout=None, data=None, stream=False, allow_redirects=True):
                 if "api.igdb.com" in url:
                     N.n += 1
                     if "platforms =" in data:
@@ -270,7 +293,7 @@ class Finder(unittest.TestCase):
 
     def test_suggest_names_platform_first_with_wikipedia_fallback(self):
         class N(Net):
-            def post(self_, url, params=None, headers=None, timeout=None, data=None):
+            def post(self_, url, params=None, headers=None, timeout=None, data=None, stream=False, allow_redirects=True):
                 if "api.igdb.com" in url:
                     if "platforms =" in data:
                         return Resp(data=[{"name": "God of War", "first_release_date": 1112313600,

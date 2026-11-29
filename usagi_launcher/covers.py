@@ -13,6 +13,7 @@ servidores de imagens.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -44,6 +45,8 @@ WIKI_PLATFORM = {"N64": "Nintendo 64", "PS1": "PlayStation", "PS2": "PlayStation
                  "NES": "Nintendo Entertainment System", "GBA": "Game Boy Advance"}
 MAX_BYTES = 8 * 1024 * 1024
 MAX_README_BYTES = 512 * 1024
+MAX_METADATA_BYTES = 1024 * 1024
+MAX_AUTH_BYTES = 64 * 1024
 RETRY_AFTER = 7 * 24 * 3600  # depois de uma busca sem resultado, espera 7 dias
 MIN_SIMILARITY = 0.6
 MIN_MATCH = 0.8  # busca estrita: capa errada é pior que capa nenhuma
@@ -56,6 +59,25 @@ _HTML_IMG = re.compile(r"<img\b[^>]*?\bsrc=[\"']([^\"']+)[\"']", re.I)
 _BADGE = re.compile(
     r"(shields\.io|badge|badgen|travis-ci|codecov|/actions/|\.svg(\?|$)|sponsor|"
     r"buymeacoffee|ko-fi|discord|patreon|paypal)", re.I)
+
+
+def _bounded_json(response, max_bytes: int = MAX_METADATA_BYTES):
+    """Lê JSON em streaming, sem redirects automáticos e com limite de memória."""
+    try:
+        if not response.ok:
+            return None
+        length = response.headers.get("Content-Length")
+        if length and length.isdigit() and int(length) > max_bytes:
+            return None
+        content = bytearray()
+        for chunk in response.iter_content(64 * 1024):
+            if chunk:
+                content.extend(chunk)
+                if len(content) > max_bytes:
+                    return None
+        return json.loads(bytes(content))
+    finally:
+        response.close()
 
 
 def sniff(data: bytes) -> str | None:
@@ -148,14 +170,16 @@ def download_image(session, url: str) -> bytes | None:
 
 def find_wikipedia(session, title: str, platform: str = "") -> str | None:
     hint = WIKI_PLATFORM.get(platform, "")
-    r = session.get(WIKI_API, headers={"User-Agent": UA}, timeout=15, params={
+    r = session.get(WIKI_API, headers={"User-Agent": UA}, timeout=15, stream=True,
+                    allow_redirects=False, params={
         "action": "query", "format": "json", "generator": "search",
         "gsrsearch": f"{title} video game {hint}".strip(), "gsrlimit": 3,
         "prop": "pageimages", "piprop": "thumbnail", "pithumbsize": 600, "pilimit": 3,
     })
-    if not r.ok:
+    data = _bounded_json(r)
+    if not isinstance(data, dict):
         return None
-    pages = ((r.json() or {}).get("query") or {}).get("pages") or {}
+    pages = ((data.get("query") or {}).get("pages") or {})
     for page in sorted(pages.values(), key=lambda p: p.get("index", 99)):
         thumb = (page.get("thumbnail") or {}).get("source")
         if thumb and match_score(title, page.get("title", "")) >= MIN_MATCH:
@@ -166,21 +190,24 @@ def find_wikipedia(session, title: str, platform: str = "") -> str | None:
 def find_steamgriddb(session, key: str, title: str) -> str | None:
     headers = {"Authorization": f"Bearer {key}", "User-Agent": UA}
     r = session.get(f"{SGDB_API}/search/autocomplete/{quote(title, safe='')}",
-                    headers=headers, timeout=15)
-    if not r.ok:
+                    headers=headers, timeout=15, stream=True, allow_redirects=False)
+    data = _bounded_json(r)
+    if not isinstance(data, dict):
         return None
     game_id, best = None, 0.0
-    for g in ((r.json() or {}).get("data") or [])[:5]:
+    for g in (data.get("data") or [])[:5]:
         score = match_score(title, g.get("name", ""))
         if score >= MIN_MATCH and score > best:
             game_id, best = g.get("id"), score
     if game_id is None:
         return None
     r = session.get(f"{SGDB_API}/grids/game/{game_id}", headers=headers, timeout=15,
+                    stream=True, allow_redirects=False,
                     params={"dimensions": "460x215,920x430", "types": "static", "nsfw": "false"})
-    if not r.ok:
+    data = _bounded_json(r)
+    if not isinstance(data, dict):
         return None
-    items = (r.json() or {}).get("data") or []
+    items = data.get("data") or []
     return items[0].get("url") if items else None
 
 
@@ -203,12 +230,13 @@ class IGDB:
     def _auth(self) -> str:
         if self._token and time.time() < self._expires - 60:
             return self._token
-        r = self.session.post(TWITCH_TOKEN, headers={"User-Agent": UA}, timeout=15, params={
+        r = self.session.post(TWITCH_TOKEN, headers={"User-Agent": UA}, timeout=15,
+                              stream=True, allow_redirects=False, params={
             "client_id": self.client_id, "client_secret": self.secret,
             "grant_type": "client_credentials"})
-        if not r.ok:
+        data = _bounded_json(r, MAX_AUTH_BYTES)
+        if not isinstance(data, dict):
             return ""
-        data = r.json() or {}
         self._token = data.get("access_token", "")
         self._expires = time.time() + float(data.get("expires_in", 0))
         return self._token
@@ -222,15 +250,15 @@ class IGDB:
         if platform_id:
             where += f" & platforms = ({int(platform_id)})"
         r = self.session.post(
-            IGDB_API, timeout=15, data=f'search "{safe}"; fields {fields}; where {where}; limit {limit};',
+            IGDB_API, timeout=15, stream=True, allow_redirects=False,
+            data=f'search "{safe}"; fields {fields}; where {where}; limit {limit};',
             headers={"Client-ID": self.client_id, "Authorization": f"Bearer {token}",
                      "User-Agent": UA})
-        if r.status_code == 401:  # token revogado: pede outro na próxima vez
+        status_code = r.status_code
+        data = _bounded_json(r)
+        if status_code == 401:  # token revogado: pede outro na próxima vez
             self._token = ""
             return None
-        if not r.ok:
-            return None
-        data = r.json()
         return data if isinstance(data, list) else None
 
     def find(self, title: str, platform: str = "") -> str | None:
@@ -430,29 +458,34 @@ class CoverFinder:
     def _sgdb_candidates(self, query: str) -> list[Candidate]:
         headers = {"Authorization": f"Bearer {self.sgdb_key}", "User-Agent": UA}
         r = self.session.get(f"{SGDB_API}/search/autocomplete/{quote(query, safe='')}",
-                             headers=headers, timeout=15)
-        if not r.ok:
+                             headers=headers, timeout=15, stream=True, allow_redirects=False)
+        data = _bounded_json(r)
+        if not isinstance(data, dict):
             return []
-        games = ((r.json() or {}).get("data") or [])[:1]
+        games = (data.get("data") or [])[:1]
         if not games:
             return []
         r = self.session.get(f"{SGDB_API}/grids/game/{games[0].get('id')}", headers=headers, timeout=15,
+                             stream=True, allow_redirects=False,
                              params={"dimensions": "460x215,920x430,600x900", "types": "static", "nsfw": "false"})
-        if not r.ok:
+        data = _bounded_json(r)
+        if not isinstance(data, dict):
             return []
-        items = ((r.json() or {}).get("data") or [])[:4]
+        items = (data.get("data") or [])[:4]
         return [Candidate(f"{games[0].get('name', query)}\nSteamGridDB", it.get("thumb") or it.get("url"),
                           it.get("url"), "SteamGridDB") for it in items if it.get("url")]
 
     def _wiki_candidates(self, query: str, platform: str) -> list[Candidate]:
         hint = WIKI_PLATFORM.get(platform, "")
-        r = self.session.get(WIKI_API, headers={"User-Agent": UA}, timeout=15, params={
+        r = self.session.get(WIKI_API, headers={"User-Agent": UA}, timeout=15, stream=True,
+                                 allow_redirects=False, params={
             "action": "query", "format": "json", "generator": "search",
             "gsrsearch": f"{query} video game {hint}".strip(), "gsrlimit": 4,
             "prop": "pageimages", "piprop": "thumbnail", "pithumbsize": 600, "pilimit": 4})
-        if not r.ok:
+        data = _bounded_json(r)
+        if not isinstance(data, dict):
             return []
-        pages = ((r.json() or {}).get("query") or {}).get("pages") or {}
+        pages = ((data.get("query") or {}).get("pages") or {})
         out = []
         for page in sorted(pages.values(), key=lambda p: p.get("index", 99)):
             thumb = (page.get("thumbnail") or {}).get("source")
@@ -473,12 +506,14 @@ class CoverFinder:
             pass
         try:
             hint = WIKI_PLATFORM.get(platform, "")
-            r = self.session.get(WIKI_API, headers={"User-Agent": UA}, timeout=15, params={
+            r = self.session.get(WIKI_API, headers={"User-Agent": UA}, timeout=15, stream=True,
+                                     allow_redirects=False, params={
                 "action": "query", "format": "json", "list": "search",
                 "srsearch": f"{query} video game {hint}".strip(), "srlimit": 5})
-            if r.ok:
+            data = _bounded_json(r)
+            if isinstance(data, dict):
                 known = {n.lower() for n, _ in out}
-                for hit in (((r.json() or {}).get("query") or {}).get("search") or []):
+                for hit in (((data.get("query") or {}).get("search") or [])):
                     name = re.sub(r"\s*\([^)]*\)\s*$", "", hit.get("title", "")).strip()
                     if name and name.lower() not in known and match_score(query, name) >= 0.5:
                         known.add(name.lower())
