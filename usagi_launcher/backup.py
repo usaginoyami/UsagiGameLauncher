@@ -11,11 +11,13 @@ ajustes de uma versão antiga para uma nova.
 """
 from __future__ import annotations
 
+import lzma
 import os
 import shutil
 import stat
 import tempfile
 import zipfile
+import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -297,7 +299,7 @@ MAX_RESTORE_FILE_BYTES = 8 * 1024 ** 3
 MAX_RESTORE_TOTAL_BYTES = 20 * 1024 ** 3
 
 
-def restore(backup_zip: Path, target: Path) -> int:
+def _restore_archive(backup_zip: Path, target: Path) -> int:
     """Restaura backup sem permitir traversal, links ou consumo ilimitado de disco."""
     target = Path(target)
     backup_zip = Path(backup_zip)
@@ -386,6 +388,18 @@ def restore(backup_zip: Path, target: Path) -> int:
                 raise
             n += 1
     return n
+
+
+
+def restore(backup_zip: Path, target: Path) -> int:
+    """Restaura um ZIP e normaliza falhas de leitura/compressão como BackupError."""
+    try:
+        return _restore_archive(backup_zip, target)
+    except BackupError:
+        raise
+    except (OSError, ValueError, RuntimeError, NotImplementedError, EOFError,
+            zipfile.BadZipFile, zipfile.LargeZipFile, zlib.error, lzma.LZMAError) as e:
+        raise BackupError(f"Não foi possível ler ou restaurar este backup: {e}") from e
 
 
 def list_backups(backups_dir: Path) -> list[Path]:
