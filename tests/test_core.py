@@ -199,6 +199,42 @@ class Extraction(unittest.TestCase):
             installer.safe_extract_zip(z, out)
         self.assertFalse((outside / "created.txt").exists())
 
+    def test_rejects_symlink_as_extraction_root(self):
+        real = self.tmp / "real-root"
+        real.mkdir()
+        link = self.tmp / "linked-root"
+        try:
+            link.symlink_to(real, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        z = self._zip({"created.txt": b"x"})
+        with self.assertRaises(InstallError):
+            installer.safe_extract_zip(z, link)
+        self.assertFalse((real / "created.txt").exists())
+
+    def test_rejects_symlinked_parent_of_extraction_root(self):
+        real = self.tmp / "real-parent"
+        real.mkdir()
+        link = self.tmp / "linked-parent"
+        try:
+            link.symlink_to(real, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        z = self._zip({"created.txt": b"x"})
+        with self.assertRaises(InstallError):
+            installer.safe_extract_zip(z, link / "out")
+        self.assertFalse((real / "out").exists())
+
+    def test_exe_extraction_does_not_overwrite_existing_target(self):
+        source = self.tmp / "Game.exe"
+        source.write_bytes(b"new")
+        dest = self.tmp / "exe-out"
+        dest.mkdir()
+        (dest / "Game.exe").write_bytes(b"existing")
+        with self.assertRaises(FileExistsError):
+            installer.extract(source, dest)
+        self.assertEqual((dest / "Game.exe").read_bytes(), b"existing")
+
     def test_rejects_zip_symlink_member(self):
         z = self.tmp / "link.zip"
         with zipfile.ZipFile(z, "w") as archive:
