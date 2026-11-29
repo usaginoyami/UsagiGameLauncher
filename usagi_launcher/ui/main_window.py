@@ -780,7 +780,7 @@ class MainWindow(QMainWindow):
             it = QListWidgetItem()
             it.setData(Qt.ItemDataRole.UserRole, row.entry.key)
             it.setSizeHint(QSize(CARD_W, CARD_H))
-            it.setToolTip(row.entry.description or row.entry.repo)
+            it.setToolTip(_html_text(row.entry.description or row.entry.repo))
             self.list.addItem(it)
             if row.entry.key == keep:
                 sel_item = it

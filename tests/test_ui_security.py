@@ -24,6 +24,13 @@ class HtmlTextSafetyTests(unittest.TestCase):
     def test_converts_non_string_values_safely(self):
         self.assertEqual(_html_text(123), "123")
 
+    def test_catalog_tooltip_markup_is_escaped(self):
+        description = '<img src="file:///etc/passwd"><b>untrusted</b>'
+        self.assertEqual(
+            _html_text(description),
+            '&lt;img src=&quot;file:///etc/passwd&quot;&gt;&lt;b&gt;untrusted&lt;/b&gt;',
+        )
+
 
 class ReleaseMarkdownSafetyTests(unittest.TestCase):
     @classmethod
