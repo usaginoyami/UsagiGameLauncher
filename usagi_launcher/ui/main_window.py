@@ -54,6 +54,11 @@ def fmt_size(n: int) -> str:
     return f"{n} B"
 
 
+def _html_text(value: object) -> str:
+    """Escapa dados externos antes de interpolá-los em HTML da interface."""
+    return html.escape(str(value), quote=True)
+
+
 def fmt_date(iso: str) -> str:
     try:
         return datetime.fromisoformat(iso.replace("Z", "+00:00")).strftime("%d/%m/%Y")
