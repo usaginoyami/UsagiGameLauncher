@@ -68,6 +68,16 @@ class JsonFileSafety(unittest.TestCase):
         self.assertEqual(temp.read_text(encoding="utf-8"), "unrelated")
         self.assertFalse(self.path.exists())
 
+    def test_save_preserves_preexisting_backup_temp_file(self):
+        self.path.write_text('{"value": 1}', encoding="utf-8")
+        backup_temp = self.path.with_suffix(".json.bak.tmp")
+        backup_temp.write_text("unrelated backup data", encoding="utf-8")
+        with self.assertRaises(FileExistsError):
+            save_json(self.path, {"value": 2})
+        self.assertEqual(self.path.read_text(encoding="utf-8"), '{"value": 1}')
+        self.assertEqual(backup_temp.read_text(encoding="utf-8"), "unrelated backup data")
+        self.assertFalse(self.path.with_suffix(".json.tmp").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
