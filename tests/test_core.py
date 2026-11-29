@@ -706,6 +706,34 @@ class SecureDownloads(unittest.TestCase):
         self.assertFalse((self.tmp / "out.zip.part").exists())
 
 
+    def test_rejects_symlinked_download_parent_before_network_or_directory_creation(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        linked = self.tmp / "linked"
+        try:
+            linked.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        dest = linked / "nested" / "out.zip"
+        with self.assertRaises(GitHubError):
+            self.client.download("https://cdn.example.net/file", dest)
+        self.session.get.assert_not_called()
+        self.assertFalse((outside / "nested").exists())
+
+    def test_rejects_symlinked_download_destination_before_network(self):
+        sentinel = self.tmp / "sentinel.txt"
+        sentinel.write_bytes(b"keep this file")
+        dest = self.tmp / "out.zip"
+        try:
+            dest.symlink_to(sentinel)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        with self.assertRaises(GitHubError):
+            self.client.download("https://cdn.example.net/file", dest)
+        self.session.get.assert_not_called()
+        self.assertEqual(sentinel.read_bytes(), b"keep this file")
+
+
 class Launch(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "script de shell")
     def test_launch_runs_in_game_folder(self):
