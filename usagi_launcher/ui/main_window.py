@@ -1007,10 +1007,10 @@ class MainWindow(QMainWindow):
             self._row_changed(key)
 
         def err(e: Exception) -> None:
-            row.error = _html_text(e)
+            row.error = str(e)
             done()
             if isinstance(e, RateLimitError):
-                self.statusBar().showMessage(_html_text(e))
+                self.statusBar().showMessage(str(e))
             self._row_changed(key)
 
         self.runner.run(lambda task: self.client.latest_release(repo, allow), ok, err)
