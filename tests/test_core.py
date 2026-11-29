@@ -12,7 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from usagi_launcher import catalog, installer, paths  # noqa: E402
+from usagi_launcher import catalog, installer, paths, published  # noqa: E402
 from usagi_launcher.errors import Cancelled, GitHubError, InstallError, RateLimitError  # noqa: E402
 from usagi_launcher.github_api import Asset, GitHubClient, Release, pick_release  # noqa: E402
 from usagi_launcher.library import Library  # noqa: E402
@@ -512,3 +512,51 @@ class Launch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class RemoteCatalogDownloads(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.session = mock.Mock()
+        self.session.headers = {}
+        self.dns = mock.patch(
+            "usagi_launcher.github_api.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 443))],
+        )
+        self.dns.start()
+        self.addCleanup(self.dns.stop)
+        self.remote = published.RemoteCatalog(self.tmp / "catalog-cache.json", session=self.session)
+
+    def test_rejects_redirect_to_private_address(self):
+        response = DownloadResponse(302, {"Location": "https://127.0.0.1/private/catalog.json"})
+        self.session.get.return_value = response
+        entries, message = self.remote.refresh()
+        self.assertIsNone(entries)
+        self.assertIn("recusado", message)
+        self.session.get.assert_called_once()
+        self.assertTrue(response.closed)
+
+    def test_rejects_catalog_larger_than_limit_while_streaming(self):
+        response = DownloadResponse(200, {}, [b"x" * published.MAX_BYTES, b"x"])
+        self.session.get.return_value = response
+        entries, message = self.remote.refresh()
+        self.assertIsNone(entries)
+        self.assertIn("grande demais", message)
+        self.assertTrue(response.closed)
+
+    def test_follows_valid_https_redirect_and_caches_catalog(self):
+        payload = b'{"schema":1,"updated":"2026-11-29","games":[]}'
+        first = DownloadResponse(302, {"Location": "https://cdn.example.net/catalog.json"})
+        second = DownloadResponse(200, {"ETag": '"catalog-v1"'}, [payload])
+        self.session.get.side_effect = [first, second]
+        entries, message = self.remote.refresh()
+        self.assertEqual(entries, [])
+        self.assertIn("0 jogos", message)
+        self.assertTrue(first.closed)
+        self.assertTrue(second.closed)
+        self.assertEqual(self.session.get.call_count, 2)
+        for call in self.session.get.call_args_list:
+            self.assertFalse(call.kwargs.get("allow_redirects", True))
+            self.assertTrue(call.kwargs.get("stream"))
+        cached = published.load_json(self.tmp / "catalog-cache.json", {})
+        self.assertEqual(cached.get("etag"), '"catalog-v1"')

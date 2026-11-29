@@ -10,6 +10,7 @@ vazio quer dizer só Windows. Quem lê também aceita uma lista JSON.
 from __future__ import annotations
 
 import base64
+import json
 import re
 import time
 from datetime import datetime, timezone
@@ -20,6 +21,8 @@ import requests
 
 from . import catalog
 from .jsonio import load_json, save_json
+from .errors import GitHubError
+from .github_api import GitHubClient
 
 SCHEMA = 1
 REPO = "usaginoyami/UsagiGameLauncher"
@@ -157,24 +160,55 @@ class RemoteCatalog:
         headers = {}
         if not force and isinstance(stored, dict) and stored.get("etag"):
             headers["If-None-Match"] = stored["etag"]
+        response = None
+        current = self.url
         try:
-            r = self.session.get(self.url, headers=headers, timeout=20)
+            for redirect_count in range(6):
+                GitHubClient._validate_download_url(current)
+                response = self.session.get(
+                    current, headers=headers, timeout=(10, 20), stream=True,
+                    allow_redirects=False,
+                )
+                if response.status_code not in (301, 302, 303, 307, 308):
+                    break
+                location = response.headers.get("Location")
+                response.close()
+                if not location or redirect_count >= 5:
+                    return None, "Redirecionamento do catálogo inválido ou excessivo."
+                current = urljoin(current, location)
+            else:
+                return None, "Redirecionamento do catálogo excessivo."
+
+            if response.status_code == 304:
+                return None, "Catálogo em dia."
+            if response.status_code == 404:
+                return None, "O catálogo ainda não foi publicado."
+            if not response.ok:
+                return None, f"Não consegui baixar o catálogo (HTTP {response.status_code})."
+            length = response.headers.get("Content-Length")
+            if length and length.isdigit() and int(length) > MAX_BYTES:
+                return None, "Catálogo grande demais; ignorado."
+
+            content = bytearray()
+            for chunk in response.iter_content(64 * 1024):
+                if chunk:
+                    content.extend(chunk)
+                    if len(content) > MAX_BYTES:
+                        return None, "Catálogo grande demais; ignorado."
+            data = json.loads(bytes(content))
+            entries = parse(data, self.url)
+            etag = response.headers.get("ETag", "")
         except requests.RequestException as e:
             return None, f"Sem conexão para atualizar o catálogo ({e.__class__.__name__})."
-        if r.status_code == 304:
-            return None, "Catálogo em dia."
-        if r.status_code == 404:
-            return None, "O catálogo ainda não foi publicado."
-        if not r.ok:
-            return None, f"Não consegui baixar o catálogo (HTTP {r.status_code})."
-        if len(r.content) > MAX_BYTES:
-            return None, "Catálogo grande demais; ignorado."
-        try:
-            data = r.json()
-            entries = parse(data, self.url)
+        except GitHubError:
+            return None, "Download do catálogo recusado: destino HTTPS público inválido."
         except (ValueError, CatalogError) as e:
             return None, f"Catálogo recebido é inválido: {e}"
-        save_json(self.cache_path, {"etag": r.headers.get("ETag", ""), "ts": time.time(),
+        finally:
+            if response is not None:
+                response.close()
+
+        save_json(self.cache_path, {"etag": etag, "ts": time.time(),
                                     "updated": str(data.get("updated", "")), "catalog": data})
         return entries, f"Catálogo atualizado: {len(entries)} jogos."
 
