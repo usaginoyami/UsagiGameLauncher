@@ -412,6 +412,30 @@ class Backup(unittest.TestCase):
         self.assertFalse((outside / "slot1.sav").exists())
         self.assertTrue((new / "a.srm").is_file())
 
+    def test_carry_forward_revalidates_parent_before_copy(self):
+        outside = self.tmp / "carry-race-outside"
+        outside.mkdir()
+        new = self.tmp / "Game" / "v2"
+        new.mkdir(parents=True)
+        original = backup._ensure_real_directory
+        swapped = False
+
+        def swap_before_validation(path):
+            nonlocal swapped
+            path = Path(path)
+            if path == new / "saves" and not swapped:
+                swapped = True
+                path.symlink_to(outside, target_is_directory=True)
+            return original(path)
+
+        with mock.patch.object(backup, "_ensure_real_directory", side_effect=swap_before_validation):
+            copied = backup.carry_forward(self.old, new)
+
+        self.assertTrue(swapped)
+        self.assertFalse((outside / "slot1.sav").exists())
+        self.assertEqual(copied, 1)  # outro save, fora da pasta substituída, continua migrando
+        self.assertTrue((new / "a.srm").is_file())
+
     def test_walk_ignores_non_regular_files(self):
         fifo = self.tmp / "pipe.sav"
         if not hasattr(__import__("os"), "mkfifo"):

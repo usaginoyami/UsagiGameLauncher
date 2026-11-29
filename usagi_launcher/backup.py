@@ -215,8 +215,28 @@ def _write_file_to_zip(z: zipfile.ZipFile, source: Path, arcname: str) -> int:
         os.close(fd)
 
 
+def _ensure_real_directory(path: Path) -> Path:
+    """Cria e revalida cada componente, sem atravessar symlinks ou junctions."""
+    path = Path(os.path.abspath(path))
+    current = Path(path.anchor)
+    for part in path.parts[1:]:
+        current = current / part
+        if _is_link_or_junction(current):
+            raise OSError(f"Diretório de destino contém link ou junction: {current}")
+        try:
+            current.mkdir()
+        except FileExistsError:
+            pass
+        except OSError:
+            if not current.is_dir() or _is_link_or_junction(current):
+                raise OSError(f"Diretório de destino não é seguro: {current}")
+        if _is_link_or_junction(current) or not current.is_dir():
+            raise OSError(f"Diretório de destino não é seguro: {current}")
+    return path
+
+
 def _copy_regular_file(source: Path, dest: Path) -> bool:
-    """Copia sem seguir links de origem ou destino e sem sobrescrever arquivo existente."""
+    """Copia sem seguir links de origem/destino e sem sobrescrever arquivo existente."""
     source, dest = Path(source), Path(dest)
     before = _regular_file_stat(source)
     if before is None or _is_link_or_junction(dest) or dest.exists():
@@ -227,8 +247,14 @@ def _copy_regular_file(source: Path, dest: Path) -> bool:
         opened = os.fstat(fd)
         if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
             return False
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        # Criação exclusiva impede sobrescrita e evita seguir um link criado no destino.
+        # Cria os diretórios um a um e verifica novamente antes da abertura exclusiva.
+        _ensure_real_directory(dest.parent)
+        if _is_link_or_junction(dest) or dest.exists():
+            return False
+        _ensure_real_directory(dest.parent)
+        if _is_link_or_junction(dest) or dest.exists():
+            return False
+        # O_EXCL impede sobrescrita e não segue um link no nome final.
         out_fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
         try:
             with os.fdopen(fd, "rb", closefd=False) as src, os.fdopen(out_fd, "wb") as out:
