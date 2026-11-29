@@ -79,5 +79,16 @@ class JsonFileSafety(unittest.TestCase):
         self.assertFalse(self.path.with_suffix(".json.tmp").exists())
 
 
+    def test_save_rejects_symlinked_parent_before_creating_child(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        linked = self.root / "linked"
+        self.symlink(linked, outside)
+        target = linked / "nested" / "settings.json"
+        with self.assertRaises(OSError):
+            save_json(target, {"owned": False})
+        self.assertFalse((outside / "nested").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
