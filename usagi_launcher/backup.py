@@ -426,10 +426,10 @@ def _check_dest(folder: Path, dest: Path, needed: int) -> None:
         dest.relative_to(folder)
     except ValueError:
         pass
-    else:
-        raise BackupError("O backup não pode ser salvo dentro da pasta do próprio jogo.")
     except (OSError, RuntimeError) as e:
         raise BackupError(f"Não consegui validar a pasta de destino: {e}") from e
+    else:
+        raise BackupError("O backup não pode ser salvo dentro da pasta do próprio jogo.")
     if dest.suffix.lower() != ".zip":
         raise BackupError("O arquivo de backup precisa terminar em .zip.")
     if _is_link_or_junction(dest):
