@@ -1,6 +1,7 @@
 """Segurança, filtro adulto, backup de saves e autoatualização."""
 import hashlib
 import io
+import os
 import sys
 import tempfile
 import unittest
