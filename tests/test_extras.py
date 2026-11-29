@@ -636,5 +636,62 @@ class Scanner(unittest.TestCase):
         self.assertEqual(f.match, "x/y")
 
 
+class RepairDestinationSafety(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.folder = self.tmp / "installed"
+        self.folder.mkdir()
+        self.archive = self.tmp / "repair.zip"
+        with zipfile.ZipFile(self.archive, "w") as z:
+            z.writestr("game.exe", b"NEW-EXE")
+            z.writestr("data/payload.bin", b"NEW-DATA")
+
+    def _repair(self):
+        from usagi_launcher import installer
+
+        class Client:
+            def download(_self, url, dest, *args, **kwargs):
+                import shutil
+                shutil.copy2(self.archive, dest)
+                return dest
+
+        return installer.repair(
+            Client(), Release("v1", "v1", "", False, "", ""), 
+            Asset("game.zip", self.archive.stat().st_size, "https://example.com/game.zip", ""),
+            self.folder, self.tmp / "downloads",
+        )
+
+    def test_repair_rejects_symlinked_directory_before_writing(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        (outside / "payload.bin").write_bytes(b"ORIGINAL")
+        try:
+            (self.folder / "data").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        with self.assertRaises(InstallError):
+            self._repair()
+        self.assertEqual((outside / "payload.bin").read_bytes(), b"ORIGINAL")
+
+    def test_repair_rejects_symlinked_file_before_writing(self):
+        outside = self.tmp / "outside.exe"
+        outside.write_bytes(b"ORIGINAL")
+        try:
+            (self.folder / "game.exe").symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        with self.assertRaises(InstallError):
+            self._repair()
+        self.assertEqual(outside.read_bytes(), b"ORIGINAL")
+
+    def test_repair_updates_regular_files_and_preserves_saves(self):
+        (self.folder / "game.exe").write_bytes(b"OLD-EXE")
+        (self.folder / "save.srm").write_bytes(b"SAVE")
+        self.assertEqual(self._repair(), 2)
+        self.assertEqual((self.folder / "game.exe").read_bytes(), b"NEW-EXE")
+        self.assertEqual((self.folder / "data" / "payload.bin").read_bytes(), b"NEW-DATA")
+        self.assertEqual((self.folder / "save.srm").read_bytes(), b"SAVE")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
