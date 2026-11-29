@@ -275,6 +275,35 @@ class Backup(unittest.TestCase):
             backup.restore(archive, linked / "restore")
         self.assertFalse((outside / "restore").exists())
 
+    def test_restore_revalidates_parent_before_creating_staging_file(self):
+        outside = self.tmp / "restore-race-outside"
+        outside.mkdir()
+        target = self.tmp / "restore-race-target"
+        target.mkdir()
+        archive = self.tmp / "restore-race.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("nested/owned.txt", b"secret")
+
+        real_mkdir = Path.mkdir
+        planted = False
+
+        def plant_parent_link(path, *args, **kwargs):
+            nonlocal planted
+            path = Path(path)
+            if path == target / "nested" and not planted:
+                planted = True
+                path.symlink_to(outside, target_is_directory=True)
+            return real_mkdir(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "mkdir", side_effect=plant_parent_link):
+            with mock.patch.object(backup.tempfile, "mkstemp") as mkstemp:
+                with self.assertRaises(backup.BackupError):
+                    backup.restore(archive, target)
+
+        self.assertTrue(planted)
+        mkstemp.assert_not_called()
+        self.assertEqual(list(outside.iterdir()), [])
+
     def test_restore_rejects_windows_and_backslash_traversal(self):
         evil = self.tmp / "paths.zip"
         with zipfile.ZipFile(evil, "w") as z:
