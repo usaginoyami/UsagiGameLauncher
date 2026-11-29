@@ -154,6 +154,19 @@ class Extraction(unittest.TestCase):
         with self.assertRaises(InstallError):
             installer.safe_extract_zip(z, self.tmp / "out3")
 
+    def test_rejects_windows_device_names_and_ambiguous_components(self):
+        names = [
+            "CON", "NUL.txt", "PRN.log", "AUX", "CONIN$", "CONOUT$", "CLOCK$",
+            "COM1", "LPT9", "COM¹", "LPT³", "trailing.", "trailing ",
+            "bad?.txt", "bad\x01.txt",
+        ]
+        for index, name in enumerate(names):
+            with self.subTest(name=name):
+                z = self._zip({name: b"x"})
+                with self.assertRaises(InstallError):
+                    installer.safe_extract_zip(z, self.tmp / f"unsafe-{index}")
+                self.assertFalse((self.tmp / f"unsafe-{index}" / name).exists())
+
     def test_cancel(self):
         z = self._zip({"a.bin": b"x" * 10})
         ev = threading.Event()
