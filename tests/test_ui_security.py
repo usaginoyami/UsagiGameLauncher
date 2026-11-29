@@ -1,10 +1,16 @@
+import os
 import sys
 import unittest
 from pathlib import Path
 
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from usagi_launcher.ui.main_window import _html_text
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QTextDocument
+from PySide6.QtWidgets import QApplication
+
+from usagi_launcher.ui.main_window import SafeReleaseNotes, _html_text
 
 
 class HtmlTextSafetyTests(unittest.TestCase):
@@ -17,6 +23,31 @@ class HtmlTextSafetyTests(unittest.TestCase):
 
     def test_converts_non_string_values_safely(self):
         self.assertEqual(_html_text(123), "123")
+
+
+class ReleaseMarkdownSafetyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_embedded_html_is_discarded_but_markdown_remains(self):
+        doc = QTextDocument()
+        doc.setMarkdown(
+            '<img src="file:///etc/passwd"><script>unsafe()</script>\n\n**safe bold**',
+            QTextDocument.MarkdownFeature.MarkdownNoHTML,
+        )
+        rendered = doc.toHtml().lower()
+        self.assertNotIn("<img", rendered)
+        self.assertNotIn("<script", rendered)
+        self.assertIn("safe bold", doc.toPlainText())
+
+    def test_image_resources_are_never_loaded(self):
+        browser = SafeReleaseNotes()
+        result = browser.loadResource(
+            QTextDocument.ResourceType.ImageResource,
+            QUrl("file:///etc/passwd"),
+        )
+        self.assertIsNone(result)
 
 
 if __name__ == "__main__":
