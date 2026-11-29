@@ -82,15 +82,20 @@ class Library:
                 return True
         return False
 
-    def drop_old_versions(self, repo: str) -> list[str]:
-        """Remove do registro as versões antigas e devolve as pastas a apagar."""
+    def drop_old_versions(self, repo: str, folders: list[str] | None = None) -> list[str]:
+        """Remove do registro as versões antigas selecionadas (ou todas) e devolve suas pastas."""
         rec = self.get(repo)
         if rec is None:
             return []
         current = rec.get("version")
-        old = [v["folder"] for v in rec.get("versions", []) if v.get("version") != current]
-        rec["versions"] = [v for v in rec.get("versions", []) if v.get("version") == current]
-        self.save()
+        selected = set(folders) if folders is not None else None
+        old = [v["folder"] for v in rec.get("versions", [])
+               if v.get("version") != current and (selected is None or v.get("folder") in selected)]
+        removed = set(old)
+        rec["versions"] = [v for v in rec.get("versions", [])
+                           if v.get("version") == current or v.get("folder") not in removed]
+        if old:
+            self.save()
         return old
 
     def remove(self, repo: str) -> None:
