@@ -1,3 +1,4 @@
+import struct
 import hashlib
 import json
 import io
@@ -804,5 +805,47 @@ class BackupRestoreZipPreflight(unittest.TestCase):
 
         self._assert_rejected_before_zipfile(
             mock.patch.object(backup.zipfile, "_EndRecData", side_effect=forged_count)
+        )
+
+class BackupRestoreZip64Preflight(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.archive = self.tmp / "backup.zip"
+        with zipfile.ZipFile(self.archive, "w") as z:
+            z.writestr("saves/save.dat", b"zip64-save-data")
+        self.target = self.tmp / "restored"
+
+    def test_restores_archive_with_zip64_end_records(self):
+        data = self.archive.read_bytes()
+        endrec = zipfile._EndRecData(io.BytesIO(data))
+        self.assertIsNotNone(endrec)
+        eocd_offset = endrec[zipfile._ECD_LOCATION]
+        central_size = endrec[zipfile._ECD_SIZE]
+        central_offset = endrec[zipfile._ECD_OFFSET]
+        entries = endrec[zipfile._ECD_ENTRIES_TOTAL]
+
+        zip64_offset = eocd_offset
+        zip64_end = struct.pack(
+            zipfile.structEndArchive64,
+            zipfile.stringEndArchive64,
+            zipfile.sizeEndCentDir64 - 12,
+            45, 45, 0, 0, entries, entries, central_size, central_offset,
+        )
+        locator = struct.pack(
+            zipfile.structEndArchive64Locator,
+            zipfile.stringEndArchive64Locator, 0, zip64_offset, 1,
+        )
+        classic_end = struct.pack(
+            zipfile.structEndArchive,
+            zipfile.stringEndArchive,
+            0, 0, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0,
+        )
+        rewritten = data[:eocd_offset] + zip64_end + locator + classic_end
+        self.archive.write_bytes(rewritten)
+
+        self.assertEqual(backup.restore(self.archive, self.target), 1)
+        self.assertEqual(
+            (self.target / "saves" / "save.dat").read_bytes(),
+            b"zip64-save-data",
         )
 
