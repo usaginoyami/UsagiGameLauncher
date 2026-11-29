@@ -489,6 +489,31 @@ class ManualBackup(unittest.TestCase):
             backup.make_manual_backup(self.game, dest, full=True)
         self.assertTrue(dest.exists())
 
+    def test_manual_backup_revalidates_destination_before_replace(self):
+        from unittest.mock import patch
+
+        dest = self.tmp / "revalidate.zip"
+        real_check = backup._safe_backup_dir
+        calls = 0
+
+        def reject_final_check(path, create=False):
+            nonlocal calls
+            if Path(path) == dest.parent:
+                calls += 1
+                if calls == 2:
+                    return False
+            return real_check(path, create=create)
+
+        with patch("usagi_launcher.backup._safe_backup_dir", side_effect=reject_final_check):
+            with patch("usagi_launcher.backup.os.replace") as replace:
+                with self.assertRaises(backup.BackupError):
+                    backup.make_manual_backup(self.game, dest, full=True)
+
+        self.assertEqual(calls, 2)
+        replace.assert_not_called()
+        self.assertFalse(dest.exists())
+        self.assertEqual(list(self.tmp.glob(".revalidate.zip-*.part")), [])
+
     def test_saves_only_backup(self):
         dest, n = backup.make_manual_backup(self.game, self.tmp / "s.zip", full=False)
         self.assertEqual(set(zipfile.ZipFile(dest).namelist()), {"saves/s1.sav", "config.toml"})
