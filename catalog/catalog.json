@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-29T17:46:58+00:00",
+  "updated": "2026-11-29T17:52:59+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -1703,6 +1703,21 @@
       "link": "",
       "adult": false,
       "cover": "covers/hayatog_gr2_pc.jpg"
+    },
+    {
+      "repo": "DexNom/VIctory",
+      "name": "GTA 6 (DexNom)",
+      "platform": "Xbox",
+      "target": "",
+      "description": "DexNom RayTime is a source-only Windows compatibility layer for Xbox Series games. It translates graphics and ray tracing to Direct3D 12 and is tested on AMD Radeon with FSR 4.1.2.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "adult": false,
+      "cover": "covers/dexnom_victory.jpg",
+      "added_at": "2026-11-29T17:52:48"
     },
     {
       "repo": "ProjectLeonidaL/leonida",
