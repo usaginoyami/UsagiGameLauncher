@@ -54,23 +54,27 @@ def _is_link_or_junction(path: Path) -> bool:
     return bool(is_junction()) if callable(is_junction) else False
 
 
-def safe_game_root(root: str | os.PathLike, repo: str) -> Path | None:
+def safe_game_root(root: str | os.PathLike, repo: str, install_dir: str | os.PathLike) -> Path | None:
     """Valida a pasta-raiz exclusiva de um jogo antes de uma remoção recursiva."""
-    if not isinstance(root, (str, os.PathLike)) or not isinstance(repo, str):
+    if (not isinstance(root, (str, os.PathLike)) or not isinstance(repo, str)
+            or not isinstance(install_dir, (str, os.PathLike))):
         return None
-    candidate = Path(root)
+    candidate, base = Path(root), Path(install_dir)
     repo_name = repo.rsplit("/", 1)[-1] if isinstance(repo, str) else ""
     safe_repo_name = "".join(c if c.isalnum() or c in "._-" else "_" for c in repo_name).strip(" .")
-    if not candidate.is_absolute() or not safe_repo_name or candidate.name != safe_repo_name:
+    if (not candidate.is_absolute() or not base.is_absolute() or not safe_repo_name
+            or candidate.name != safe_repo_name):
         return None
     if any(part == ".." for part in candidate.parts) or _is_link_or_junction(candidate):
         return None
     try:
         resolved = candidate.resolve(strict=True)
         home = Path.home().resolve()
-        if not resolved.is_dir() or resolved == Path(resolved.anchor) or resolved == home:
+        resolved_base = base.resolve(strict=True)
+        if (not resolved.is_dir() or resolved == Path(resolved.anchor) or resolved == home
+                or resolved_base == Path(resolved_base.anchor) or resolved_base == home):
             return None
-        if resolved.parent == resolved or resolved.parent == home:
+        if resolved.parent != resolved_base or resolved.parent == home:
             return None
     except (OSError, RuntimeError):
         return None
