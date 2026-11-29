@@ -2021,7 +2021,7 @@ class MainWindow(QMainWindow):
                 raise ValueError("A pasta de instalação não passou na validação de segurança. "
                                  "Verifique o registro do jogo e os links simbólicos.")
             n = backup.restore(zip_path, target)
-        except (OSError, ValueError, zipfile.BadZipFile) as e:
+        except (OSError, ValueError, zipfile.BadZipFile, backup.BackupError) as e:
             QMessageBox.warning(self, "Falha ao restaurar", str(e))
             return
         self.statusBar().showMessage(f"{n} arquivo(s) restaurado(s) de {zip_path.name}.")
