@@ -98,3 +98,37 @@ def safe_version_folder(folder: str | os.PathLike, root: Path) -> Path | None:
         return None
 
 
+
+
+def safe_manual_restore_folder(folder: str | os.PathLike, exe: str | os.PathLike | None = None) -> Path | None:
+    """Valida uma instalação manual antes de gravar arquivos nela durante uma restauração."""
+    if not isinstance(folder, (str, os.PathLike)) or (exe is not None and not isinstance(exe, (str, os.PathLike))):
+        return None
+    candidate = Path(folder)
+    if not candidate.is_absolute() or any(part == ".." for part in candidate.parts):
+        return None
+    try:
+        # Verifica cada componente existente para não atravessar symlinks ou junctions.
+        current = Path(candidate.anchor)
+        for part in candidate.parts[1:]:
+            current = current / part
+            if _is_link_or_junction(current):
+                return None
+        resolved = candidate.resolve(strict=True)
+        if not resolved.is_dir() or resolved == Path(resolved.anchor) or resolved == Path.home().resolve():
+            return None
+        if exe:
+            executable = Path(exe)
+            if not executable.is_absolute() or any(part == ".." for part in executable.parts):
+                return None
+            current = Path(executable.anchor)
+            for part in executable.parts[1:]:
+                current = current / part
+                if _is_link_or_junction(current):
+                    return None
+            resolved_exe = executable.resolve(strict=True)
+            if not resolved_exe.is_file() or resolved_exe == resolved or resolved not in resolved_exe.parents:
+                return None
+        return resolved
+    except (OSError, RuntimeError):
+        return None

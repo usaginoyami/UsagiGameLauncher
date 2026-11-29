@@ -57,6 +57,39 @@ class SafeGameDeletionPaths(unittest.TestCase):
             self.skipTest("sem suporte a symlink")
         self.assertIsNone(paths.safe_game_root(str(link), "owner/GameRepoLink", str(self.tmp / "Games")))
 
+    def test_manual_restore_accepts_real_folder_and_rejects_symlink(self):
+        manual = self.tmp / "manual-install"
+        manual.mkdir()
+        self.assertEqual(paths.safe_manual_restore_folder(str(manual)), manual.resolve())
+        link = self.tmp / "manual-link"
+        try:
+            link.symlink_to(manual, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        self.assertIsNone(paths.safe_manual_restore_folder(str(link)))
+
+    def test_manual_restore_rejects_symlinked_parent(self):
+        real_parent = self.tmp / "real-parent"
+        real_parent.mkdir()
+        manual = real_parent / "Game"
+        manual.mkdir()
+        parent_link = self.tmp / "parent-link"
+        try:
+            parent_link.symlink_to(real_parent, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        self.assertIsNone(paths.safe_manual_restore_folder(str(parent_link / "Game")))
+
+    def test_manual_restore_validates_executable_is_inside_folder(self):
+        manual = self.tmp / "manual-exe"
+        manual.mkdir()
+        exe = manual / "game.exe"
+        exe.write_bytes(b"MZ")
+        outside = self.tmp / "outside.exe"
+        outside.write_bytes(b"MZ")
+        self.assertEqual(paths.safe_manual_restore_folder(str(manual), str(exe)), manual.resolve())
+        self.assertIsNone(paths.safe_manual_restore_folder(str(manual), str(outside)))
+
 
 class AssetPicking(unittest.TestCase):
     def test_prefers_windows_zip(self):

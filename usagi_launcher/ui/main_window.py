@@ -2010,7 +2010,17 @@ class MainWindow(QMainWindow):
                 "atuais na pasta instalada.") != QMessageBox.StandardButton.Yes:
             return
         try:
-            n = backup.restore(zip_path, Path(row.rec["folder"]))
+            rec = row.rec
+            folder = rec.get("folder")
+            if rec.get("version") == "manual":
+                target = paths.safe_manual_restore_folder(folder, rec.get("exe") or None)
+            else:
+                root = paths.safe_game_root(rec.get("root"), row.entry.repo, self.settings.install_dir())
+                target = paths.safe_version_folder(folder, root) if root is not None else None
+            if target is None:
+                raise ValueError("A pasta de instalação não passou na validação de segurança. "
+                                 "Verifique o registro do jogo e os links simbólicos.")
+            n = backup.restore(zip_path, target)
         except (OSError, ValueError, zipfile.BadZipFile) as e:
             QMessageBox.warning(self, "Falha ao restaurar", str(e))
             return
