@@ -1007,10 +1007,10 @@ class MainWindow(QMainWindow):
             self._row_changed(key)
 
         def err(e: Exception) -> None:
-            row.error = str(e)
+            row.error = _html_text(e)
             done()
             if isinstance(e, RateLimitError):
-                self.statusBar().showMessage(str(e))
+                self.statusBar().showMessage(_html_text(e))
             self._row_changed(key)
 
         self.runner.run(lambda task: self.client.latest_release(repo, allow), ok, err)
@@ -1176,7 +1176,7 @@ class MainWindow(QMainWindow):
                 self.statusBar().showMessage("Instalação cancelada.")
             else:
                 self.statusBar().showMessage(f"Falha ao instalar: {e}")
-                QMessageBox.warning(self, "Falha ao instalar", str(e))
+                QMessageBox.warning(self, "Falha ao instalar", _html_text(e))
             self._row_changed(key)
 
         self.progress[key] = ("Preparando", 0, 0)
@@ -1232,7 +1232,7 @@ class MainWindow(QMainWindow):
                 selfupdate.start_updater(new_dir, work)
             except OSError as e:
                 self.b_self.setEnabled(True)
-                QMessageBox.warning(self, "Falha ao atualizar", str(e))
+                QMessageBox.warning(self, "Falha ao atualizar", _html_text(e))
                 return
             QApplication.quit()
 
@@ -1300,7 +1300,7 @@ class MainWindow(QMainWindow):
         try:
             proc = launcher.launch(exe, rec.get("args", ""))
         except OSError as e:
-            QMessageBox.critical(self, "Não foi possível abrir o jogo", str(e))
+            QMessageBox.critical(self, "Não foi possível abrir o jogo", _html_text(e))
             return
         self.library.mark_played(rec["repo"])
         self.tracker.track(rec["repo"], proc)
@@ -1427,7 +1427,7 @@ class MainWindow(QMainWindow):
             if isinstance(e, Cancelled):
                 self.statusBar().showMessage("Reparo cancelado.")
             else:
-                QMessageBox.warning(self, "Não consegui reparar", str(e))
+                QMessageBox.warning(self, "Não consegui reparar", _html_text(e))
 
         self.progress[key] = ("Preparando", 0, 0)
         self.active[key] = self.runner.run(work, ok, err, on_progress)
@@ -1450,7 +1450,7 @@ class MainWindow(QMainWindow):
         try:
             lnk = shortcuts.create_desktop_shortcut(row.entry.name, exe, row.rec.get("args", ""))
         except shortcuts.ShortcutError as e:
-            QMessageBox.warning(self, "Atalho", str(e))
+            QMessageBox.warning(self, "Atalho", _html_text(e))
             return
         self.statusBar().showMessage(f"Atalho criado: {lnk}")
 
@@ -1462,7 +1462,7 @@ class MainWindow(QMainWindow):
         try:
             changed = shortcuts.add_to_steam(row.entry.name, exe, row.rec.get("args", ""))
         except shortcuts.ShortcutError as e:
-            QMessageBox.warning(self, "Steam", str(e))
+            QMessageBox.warning(self, "Steam", _html_text(e))
             return
         if not changed:
             QMessageBox.information(self, "Steam", "Este jogo já está na sua Steam.")
@@ -1605,7 +1605,7 @@ class MainWindow(QMainWindow):
 
         def err(e: Exception) -> None:
             self.btn_import.setEnabled(True)
-            QMessageBox.warning(self, "Importar", str(e))
+            QMessageBox.warning(self, "Importar", _html_text(e))
 
         self.runner.run(work, done, err)
 
@@ -1670,7 +1670,7 @@ class MainWindow(QMainWindow):
 
         def err(e: Exception) -> None:
             self.btn_publish.setEnabled(True)
-            QMessageBox.warning(self, "Capas", str(e))
+            QMessageBox.warning(self, "Capas", _html_text(e))
 
         self.runner.run(work, done_cb, err, on_progress)
         self.statusBar().showMessage(f"Buscando {len(missing)} capas que faltam…")
@@ -1708,7 +1708,7 @@ class MainWindow(QMainWindow):
             try:
                 out = published.write_folder(Path(d) / "catalog", doc, cover_bytes)
             except OSError as e:
-                QMessageBox.warning(self, "Não consegui salvar", str(e))
+                QMessageBox.warning(self, "Não consegui salvar", _html_text(e))
                 return
             self.statusBar().showMessage(f"Catálogo salvo em {out.parent}. Copie a pasta para o repositório.")
         elif chosen is b_gh:
@@ -1732,7 +1732,7 @@ class MainWindow(QMainWindow):
             def err(e: Exception) -> None:
                 done()
                 self.statusBar().showMessage("Falha ao publicar.")
-                QMessageBox.warning(self, "Não consegui publicar", str(e))
+                QMessageBox.warning(self, "Não consegui publicar", _html_text(e))
 
             self.runner.run(lambda task: published.publish_to_github(
                 token, files, f"Catálogo: {len(entries)} jogos"), ok, err)
@@ -1820,7 +1820,7 @@ class MainWindow(QMainWindow):
             return
         ans = QMessageBox.question(
             self, "Limpar versões antigas",
-            "Apagar as pastas das versões antigas?\n\n" + "\n".join(str(p) for p in old) +
+            "Apagar as pastas das versões antigas?\n\n" + "\n".join(_html_text(p) for p in old) +
             "\n\nSaves e configurações guardados dentro delas serão perdidos.",
             defaultButton=QMessageBox.StandardButton.No)
         if ans == QMessageBox.StandardButton.Yes:
@@ -1861,7 +1861,7 @@ class MainWindow(QMainWindow):
                 return
             target = root
             delete_files = True
-            message = (f"Apagar {row.entry.name} do disco?\n\n{target}\n\n"
+            message = (f"Apagar {_html_text(row.entry.name)} do disco?\n\n{_html_text(target)}\n\n"
                        "Saves e configurações guardados dentro dessa pasta serão perdidos.")
         ans = QMessageBox.question(
             self, "Desinstalar", message, defaultButton=QMessageBox.StandardButton.No)
@@ -1908,7 +1908,7 @@ class MainWindow(QMainWindow):
             self.fetch_release(e.key)
 
         def err_cb(e: Exception) -> None:
-            QMessageBox.warning(self, "Não foi possível adicionar", str(e))
+            QMessageBox.warning(self, "Não foi possível adicionar", _html_text(e))
 
         self.runner.run(lambda task: self.client.repo_info(repo), ok_cb, err_cb)
 
@@ -1942,7 +1942,7 @@ class MainWindow(QMainWindow):
         try:
             self.covers.store.set_custom_bytes(key, data)
         except (ValueError, OSError) as e:
-            QMessageBox.warning(self, "Imagem inválida", str(e))
+            QMessageBox.warning(self, "Imagem inválida", _html_text(e))
             return
         self._cover_changed(key)
         self.statusBar().showMessage("Print aplicado como capa.")
@@ -2062,7 +2062,7 @@ class MainWindow(QMainWindow):
 
         def err(e: Exception) -> None:
             self._restore_task = None
-            QMessageBox.warning(self, "Falha ao restaurar", str(e))
+            QMessageBox.warning(self, "Falha ao restaurar", _html_text(e))
 
         self._restore_task = self.runner.run(work, ok, err)
         self.statusBar().showMessage(f"Restaurando backup de {name}…")
@@ -2116,14 +2116,14 @@ class MainWindow(QMainWindow):
             path, n = res
             self.statusBar().showMessage(f"Backup de {name} salvo: {path} ({n} arquivos, {fmt_size(path.stat().st_size)})")
             if QMessageBox.question(self, "Backup pronto",
-                                    f"{n} arquivo(s) salvos em:\n{path}\n\nAbrir a pasta?"
+                                    f"{n} arquivo(s) salvos em:\n{_html_text(path)}\n\nAbrir a pasta?"
                                     ) == QMessageBox.StandardButton.Yes:
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
 
         def err(e: Exception) -> None:
             self._backup_task = None
             self.statusBar().showMessage(f"Backup não concluído: {e}")
-            QMessageBox.warning(self, "Backup não concluído", str(e))
+            QMessageBox.warning(self, "Backup não concluído", _html_text(e))
 
         self._backup_task = self.runner.run(work, ok, err, prog)
         self.statusBar().showMessage(f"Fazendo backup de {name}…")
@@ -2167,7 +2167,7 @@ class MainWindow(QMainWindow):
         try:
             self.covers.store.set_custom(key, f)
         except (ValueError, OSError) as e:
-            QMessageBox.warning(self, "Capa inválida", str(e))
+            QMessageBox.warning(self, "Capa inválida", _html_text(e))
             return
         self._cover_changed(key)
 
@@ -2262,7 +2262,7 @@ class MainWindow(QMainWindow):
 
         def err(e: Exception) -> None:
             self.btn_locate.setEnabled(True)
-            QMessageBox.warning(self, "Falha ao procurar", str(e))
+            QMessageBox.warning(self, "Falha ao procurar", _html_text(e))
 
         self.runner.run(lambda task: scanner.scan([Path(base)], entries, known, orig), ok, err)
 
@@ -2406,7 +2406,7 @@ class MainWindow(QMainWindow):
             try:
                 self.covers.store.set_custom_bytes(key, dlg.chosen)
             except (ValueError, OSError) as e:
-                QMessageBox.warning(self, "Capa inválida", str(e))
+                QMessageBox.warning(self, "Capa inválida", _html_text(e))
                 return
             self._cover_changed(key)
             self.statusBar().showMessage(f"Capa de {row.entry.name} atualizada.")
