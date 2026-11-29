@@ -44,14 +44,14 @@ class SteamShortcutFileSafety(unittest.TestCase):
 
     def test_parser_rejects_excessive_nesting(self):
         from usagi_launcher.shortcuts import MAX_VDF_DEPTH
-        nested = (b"\\x00k\\x00" * (MAX_VDF_DEPTH + 2)) + (b"\\x08" * (MAX_VDF_DEPTH + 3))
+        nested = (b"\x00k\x00" * (MAX_VDF_DEPTH + 2)) + (b"\x08" * (MAX_VDF_DEPTH + 3))
         with self.assertRaises(ShortcutError):
             parse_vdf(nested)
 
     def test_parser_rejects_excessive_entries(self):
         from usagi_launcher.shortcuts import MAX_VDF_ENTRIES
-        entries = b"".join(b"\\x01k" + str(i).encode("ascii") + b"\\x00v\\x00"
-                           for i in range(MAX_VDF_ENTRIES + 1)) + b"\\x08"
+        entries = b"".join(b"\x01k" + str(i).encode("ascii") + b"\x00v\x00"
+                           for i in range(MAX_VDF_ENTRIES + 1)) + b"\x08"
         with self.assertRaises(ShortcutError):
             parse_vdf(entries)
 
