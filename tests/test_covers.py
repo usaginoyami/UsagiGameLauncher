@@ -404,6 +404,22 @@ class Store(unittest.TestCase):
     def store(self, routes):
         return covers.CoverStore(self.tmp / "c", covers.CoverFinder(Net(routes)))
 
+    def test_cache_write_does_not_follow_precreated_temp_symlink(self):
+        s = self.store([])
+        key = "a/b"
+        outside = self.tmp / "outside.bin"
+        outside.write_bytes(b"preservar")
+        predictable_tmp = s._img(key).with_suffix(".tmp")
+        try:
+            predictable_tmp.symlink_to(outside)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"symlink indisponível neste ambiente: {exc}")
+
+        cached = s._write(key, PNG)
+        self.assertEqual(outside.read_bytes(), b"preservar")
+        self.assertTrue(predictable_tmp.is_symlink())
+        self.assertEqual(cached.read_bytes(), PNG)
+
     def test_fetch_caches_on_disk(self):
         s = self.store([("wikipedia.org", wiki({"1": {"title": "Quest 64", "index": 1,
                                                        "thumbnail": {"source": "https://x/p.png"}}})),
