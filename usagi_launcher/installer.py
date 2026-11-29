@@ -4,6 +4,7 @@ import os
 import hashlib
 import re
 import shutil
+import tempfile
 import threading
 import zipfile
 from dataclasses import dataclass, field
@@ -395,20 +396,21 @@ def repair(client: GitHubClient, release: Release, asset: Asset, folder: Path, d
     download ou pacote ruim não estraga a instalação. Devolve quantos arquivos foram regravados."""
     from . import backup
 
-    folder = Path(folder)
+    folder = Path(folder).absolute()
+    if not backup._safe_backup_dir(folder) or not folder.is_dir():
+        raise InstallError("A pasta de instalação é inválida ou contém um link.")
 
     def rep(phase: str) -> Callable[[int, int], None]:
         return lambda d, t: progress(phase, d, t) if progress else None
 
     archive = Path(downloads_dir) / safe_name(asset.name)
-    tmp = folder.with_name(folder.name + ".reparo")
+    tmp: Path | None = None
     client.download(asset.url, archive, rep("Baixando"), cancel, asset.size)
     try:
-        expected = parse_digest(asset.digest)
+        expected = parse_digest(archive, cancel) if False else parse_digest(asset.digest)
         if expected and sha256_file(archive, cancel) != expected:
             raise InstallError("O SHA-256 do arquivo baixado não confere. Nada foi alterado.")
-        shutil.rmtree(tmp, ignore_errors=True)
-        tmp.mkdir(parents=True)
+        tmp = Path(tempfile.mkdtemp(prefix=f".{folder.name}.reparo-", dir=folder.parent))
         extract(archive, tmp, rep("Extraindo"), cancel)
         if progress:
             progress("Recolocando arquivos", 0, 0)
@@ -456,7 +458,8 @@ def repair(client: GitHubClient, release: Release, asset: Asset, folder: Path, d
             n += 1
         return n
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        if tmp is not None:
+            shutil.rmtree(tmp, ignore_errors=True)
         try:
             archive.unlink()
         except OSError:
