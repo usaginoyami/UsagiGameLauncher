@@ -31,13 +31,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path client-data/data | Out-Null
           Copy-Item data/catalog.json client-data/data/catalog.json
           Set-Content -Path client-data/data/edition.txt -Value "client" -NoNewline
-          pyinstaller --noconfirm --clean --windowed --name UsagiGameClient --distpath dist-client --workpath build-client --specpath spec-client --add-data "client-data/data;data" main.py
+          pyinstaller --noconfirm --clean --windowed --name UsagiGameClient --distpath dist-client --workpath build-client --add-data "client-data/data;data" main.py
           if (-not (Test-Path "dist-client/UsagiGameClient/UsagiGameClient.exe")) { throw "Executável do cliente não foi gerado." }
           Compress-Archive -Path dist-client/UsagiGameClient -DestinationPath UsagiGameLauncher-Client-Windows-x64.zip
       - name: Construir curador Windows
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --windowed --name UsagiGameLauncher --distpath dist-curator --workpath build-curator --specpath spec-curator --add-data "data;data" main.py
+          pyinstaller --noconfirm --clean --windowed --name UsagiGameLauncher --distpath dist-curator --workpath build-curator --add-data "data;data" main.py
           if (-not (Test-Path "dist-curator/UsagiGameLauncher/UsagiGameLauncher.exe")) { throw "Executável do curador não foi gerado." }
           Compress-Archive -Path dist-curator/UsagiGameLauncher -DestinationPath UsagiGameLauncher-Windows-x64.zip
       - name: Enviar builds para validação
