@@ -709,3 +709,43 @@ class BackupRestoreDestinationRevalidation(unittest.TestCase):
         replace.assert_not_called()
         self.assertEqual(list(self.target.rglob(".usagi-restore-*.tmp")), [])
         self.assertFalse((self.target / "saves" / "save.dat").exists())
+
+
+
+class BackupRestoreWindowsPathValidation(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.archive = self.tmp / "backup.zip"
+        self.target = self.tmp / "restored"
+
+    def _restore_names(self, names):
+        with zipfile.ZipFile(self.archive, "w") as z:
+            for name in names:
+                z.writestr(name, b"payload")
+        return backup.restore(self.archive, self.target)
+
+    def test_skips_windows_reserved_names_and_trailing_dot_or_space(self):
+        names = ["saves/CON", "saves/NUL.txt", "saves/COM1.log",
+                 "saves/trailing.", "saves/trailing ", "saves/valid.sav"]
+        self.assertEqual(self._restore_names(names), 1)
+        self.assertEqual((self.target / "saves" / "valid.sav").read_bytes(), b"payload")
+
+    def test_skips_windows_invalid_characters_and_control_chars(self):
+        names = ["saves/bad<name>.sav", "saves/bad|name.sav",
+                 "saves/bad\x01name.sav", "saves/good.sav"]
+        self.assertEqual(self._restore_names(names), 1)
+        self.assertTrue((self.target / "saves" / "good.sav").is_file())
+
+    def test_rejects_file_directory_path_conflicts(self):
+        with zipfile.ZipFile(self.archive, "w") as z:
+            z.writestr("saves", b"file")
+            z.writestr("saves/game.dat", b"nested")
+        with self.assertRaises(backup.BackupError):
+            backup.restore(self.archive, self.target)
+
+    def test_rejects_case_insensitive_file_directory_conflicts(self):
+        with zipfile.ZipFile(self.archive, "w") as z:
+            z.writestr("Saves/Game.dat", b"nested")
+            z.writestr("saves", b"file")
+        with self.assertRaises(backup.BackupError):
+            backup.restore(self.archive, self.target)
