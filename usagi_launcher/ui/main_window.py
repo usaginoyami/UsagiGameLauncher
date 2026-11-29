@@ -1819,31 +1819,25 @@ class MainWindow(QMainWindow):
             return
         manual = row.rec.get("version") == "manual"
         if manual:
-            target = paths.safe_manual_folder(folder, self.settings.install_dir())
-            if target is None:
-                QMessageBox.warning(
-                    self, "Desinstalar",
-                    "Esta instalação manual está fora da pasta configurada do launcher ou contém um link. "
-                    "Para evitar apagar arquivos pessoais, o launcher removerá apenas o registro; "
-                    "os arquivos do jogo permanecerão no disco.")
-                delete_files = False
-            else:
-                delete_files = True
+            # Instalações manuais podem estar em qualquer pasta escolhida pelo usuário.
+            # O launcher não consegue provar que a pasta pertence exclusivamente a este jogo.
+            target = folder
+            delete_files = False
+            message = (f"Remover {row.entry.name} da biblioteca?\\n\\n"
+                       f"Os arquivos permanecerão em {folder}; apague-os manualmente se desejar.")
         else:
-            root = paths.safe_game_root(row.rec.get("root") or "", row.entry.repo)
+            root = paths.safe_game_root(row.rec.get("root") or "", row.entry.repo, self.settings.install_dir())
             current_folder = paths.safe_version_folder(folder, root) if root is not None else None
             if root is None or current_folder is None:
                 QMessageBox.warning(
                     self, "Desinstalar",
                     "Desinstalação cancelada: os caminhos registrados não formam uma instalação válida "
-                    "na pasta exclusiva deste jogo. Nenhum arquivo foi apagado.")
+                    "dentro da pasta configurada do launcher. Nenhum arquivo foi apagado.")
                 return
             target = root
             delete_files = True
-        message = (f"Apagar {row.entry.name} do disco?\n\n{target}\n\n"
-                   "Saves e configurações guardados dentro dessa pasta serão perdidos."
-                   if delete_files else
-                   f"Remover {row.entry.name} da biblioteca?\n\nOs arquivos permanecerão em {folder}.")
+            message = (f"Apagar {row.entry.name} do disco?\\n\\n{target}\\n\\n"
+                       "Saves e configurações guardados dentro dessa pasta serão perdidos.")
         ans = QMessageBox.question(
             self, "Desinstalar", message, defaultButton=QMessageBox.StandardButton.No)
         if ans != QMessageBox.StandardButton.Yes:
