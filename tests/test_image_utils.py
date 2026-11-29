@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import struct
+import sys
 import unittest
 import zlib
+from pathlib import Path
 
-from usagi_launcher.ui.image_utils import MAX_IMAGE_PIXELS, read_bounded_image
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from usagi_launcher.ui.image_utils import MAX_IMAGE_PIXELS, read_bounded_image  # noqa: E402
 
 
 def png_header(width: int, height: int) -> bytes:
