@@ -299,6 +299,24 @@ MAX_RESTORE_FILE_BYTES = 8 * 1024 ** 3
 MAX_RESTORE_TOTAL_BYTES = 20 * 1024 ** 3
 
 
+def _restore_destination_safe(root: Path, dest: Path) -> bool:
+    """Revalida o caminho de escrita sem atravessar links ou sair da raiz."""
+    try:
+        root = Path(root)
+        dest = Path(dest)
+        if not _safe_backup_dir(dest.parent):
+            return False
+        dest.resolve().relative_to(root)
+        relative = dest.relative_to(root)
+        current = root
+        for part in relative.parts:
+            current = current / part
+            if _is_link_or_junction(current):
+                return False
+        return True
+    except (OSError, RuntimeError, ValueError):
+        return False
+
 def _restore_archive(backup_zip: Path, target: Path) -> int:
     """Restaura backup sem permitir traversal, links ou consumo ilimitado de disco."""
     target = Path(target)
@@ -343,23 +361,9 @@ def _restore_archive(backup_zip: Path, target: Path) -> int:
         restored = 0
         for info, parts in safe_infos:
             dest = root.joinpath(*parts)
-            resolved = dest.resolve()
-            try:
-                resolved.relative_to(root)
-            except ValueError:
+            if not _restore_destination_safe(root, dest):
                 continue
-            current = root
-            unsafe = False
-            for part in parts:
-                current = current / part
-                is_link = current.is_symlink()
-                is_junction = getattr(current, "is_junction", None)
-                if not is_link and callable(is_junction):
-                    is_link = is_junction()
-                if is_link:
-                    unsafe = True
-                    break
-            if unsafe or (dest.exists() and dest.is_dir()):
+            if dest.exists() and dest.is_dir():
                 continue
             dest.parent.mkdir(parents=True, exist_ok=True)
             # Escreve em arquivo exclusivo no mesmo diretório e publica por replace.
@@ -379,6 +383,8 @@ def _restore_archive(backup_zip: Path, target: Path) -> int:
                     os.fsync(out.fileno())
                 if written != info.file_size:
                     raise BackupError(f"Tamanho inesperado no arquivo do backup: {info.filename}")
+                if not _restore_destination_safe(root, dest):
+                    raise BackupError("A pasta ou o arquivo de destino mudou durante a restauração.")
                 os.replace(tmp, dest)
             except BaseException:
                 try:
