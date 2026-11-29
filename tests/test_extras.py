@@ -284,18 +284,20 @@ class Backup(unittest.TestCase):
         with zipfile.ZipFile(archive, "w") as z:
             z.writestr("nested/owned.txt", b"secret")
 
-        real_mkdir = Path.mkdir
+        real_ensure = backup._ensure_real_directory
         planted = False
 
-        def plant_parent_link(path, *args, **kwargs):
+        def plant_parent_link(path):
             nonlocal planted
+            result = real_ensure(path)
             path = Path(path)
             if path == target / "nested" and not planted:
                 planted = True
+                path.rmdir()
                 path.symlink_to(outside, target_is_directory=True)
-            return real_mkdir(path, *args, **kwargs)
+            return result
 
-        with mock.patch.object(Path, "mkdir", side_effect=plant_parent_link):
+        with mock.patch.object(backup, "_ensure_real_directory", side_effect=plant_parent_link):
             with mock.patch.object(backup.tempfile, "mkstemp") as mkstemp:
                 with self.assertRaises(backup.BackupError):
                     backup.restore(archive, target)
