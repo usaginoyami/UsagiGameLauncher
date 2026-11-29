@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from usagi_launcher import catalog, installer, paths, published  # noqa: E402
+from usagi_launcher import backup, catalog, installer, paths, published  # noqa: E402
 from usagi_launcher.errors import Cancelled, GitHubError, InstallError, RateLimitError  # noqa: E402
 from usagi_launcher.github_api import Asset, GitHubClient, Release, pick_release  # noqa: E402
 from usagi_launcher.library import Library  # noqa: E402
@@ -666,3 +666,28 @@ class RemoteCatalogDownloads(unittest.TestCase):
             self.assertTrue(call.kwargs.get("stream"))
         cached = published.load_json(self.tmp / "catalog-cache.json", {})
         self.assertEqual(cached.get("etag"), '"catalog-v1"')
+
+
+
+class BackupRestoreArchiveErrors(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.archive = self.tmp / "backup.zip"
+        with zipfile.ZipFile(self.archive, "w") as z:
+            z.writestr("saves/save.dat", b"save-data")
+        self.target = self.tmp / "restored"
+
+    def test_encrypted_archive_error_is_reported_as_backup_error(self):
+        with mock.patch.object(backup.zipfile.ZipFile, "open", side_effect=RuntimeError("password required")):
+            with self.assertRaises(backup.BackupError):
+                backup.restore(self.archive, self.target)
+
+    def test_unsupported_compression_is_reported_as_backup_error(self):
+        with mock.patch.object(backup.zipfile.ZipFile, "open", side_effect=NotImplementedError("compression")):
+            with self.assertRaises(backup.BackupError):
+                backup.restore(self.archive, self.target)
+
+    def test_truncated_archive_stream_is_reported_as_backup_error(self):
+        with mock.patch.object(backup.zipfile.ZipFile, "open", side_effect=EOFError("truncated stream")):
+            with self.assertRaises(backup.BackupError):
+                backup.restore(self.archive, self.target)
