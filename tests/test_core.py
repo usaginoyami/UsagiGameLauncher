@@ -402,7 +402,7 @@ class ApiCache(unittest.TestCase):
     def test_api_response_is_bounded_and_closed(self):
         class HugeResponse(FakeResp):
             def iter_content(self, _size):
-                yield b"x" * (GitHubClient.__module__ and 5 * 1024 * 1024 + 1)
+                yield b"x" * (5 * 1024 * 1024 + 1)
         sess = mock.Mock()
         sess.headers = {}
         response = HugeResponse(200, {})
