@@ -40,8 +40,10 @@ class SteamShortcutFileSafety(unittest.TestCase):
     def test_userdata_symlink_is_rejected(self):
         outside = self.root / "outside"
         outside.mkdir()
+        self.config.rmdir()
+        self.user.rmdir()
         link = self.steam / "userdata"
-        link.unlink()
+        link.rmdir()
         self.symlink(link, outside, directory=True)
         with self.assertRaises(ShortcutError):
             self.add()
