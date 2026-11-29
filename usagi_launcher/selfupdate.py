@@ -93,7 +93,7 @@ def build_updater_script(new_dir: Path, app_dir: Path, pid: int) -> str:
     return "\r\n".join([
         "@echo off",
         "chcp 65001 >nul",
-        "setlocal",
+        "setlocal DisableDelayedExpansion",
         f'set "SRC={src_path}"',
         f'set "DST={dst_path}"',
         f'set "BAK={backup_path}"',

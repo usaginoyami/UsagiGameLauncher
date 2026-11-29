@@ -663,6 +663,17 @@ class SelfUpdate(unittest.TestCase):
         self.assertIn('set "BAK=C:/Users/100%%USERPROFILE%%/AppData/Local/Usagi/update/backup"', bat)
         self.assertIn('start "" "C:/Apps/100%%TEMP%%/Usagi/UsagiGameLauncher.exe"', bat)
 
+    def test_updater_disables_delayed_expansion_for_literal_paths(self):
+        bat = selfupdate.build_updater_script(
+            Path("C:/Users/player!/AppData/Local/Usagi/update/novo"),
+            Path("C:/Apps/Usagi!Launcher"),
+            4242,
+        )
+        self.assertIn("setlocal DisableDelayedExpansion", bat)
+        self.assertIn('set "SRC=C:/Users/player!/AppData/Local/Usagi/update/novo"', bat)
+        self.assertIn('set "DST=C:/Apps/Usagi!Launcher"', bat)
+        self.assertIn('start "" "C:/Apps/Usagi!Launcher/UsagiGameLauncher.exe"', bat)
+
 
 class Stars(unittest.TestCase):
     def test_format(self):
