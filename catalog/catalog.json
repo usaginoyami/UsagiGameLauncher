@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-29T15:38:43+00:00",
+  "updated": "2026-11-29T15:40:35+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -73,21 +73,6 @@
       "added_at": "2026-11-07T12:59:24",
       "adult": false,
       "cover": "covers/riseio_twipe_00sheven.jpg"
-    },
-    {
-      "repo": "ext/007-nightfire-remastered",
-      "name": "007 NightFire Remastered",
-      "platform": "Outros",
-      "target": "",
-      "description": "007 Remastered: 007: NightFire and 007: Agent Under Fire running natively on PC, with Vulkan, ray tracing, co-op and LAN play",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "added_at": "2026-11-27T19:27:58",
-      "adult": false,
-      "cover": "covers/ext_007-nightfire-remastered.jpg"
     },
     {
       "repo": "Wndwsqrrl/3on3NHL-recomp",
