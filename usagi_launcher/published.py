@@ -62,14 +62,52 @@ def build(entries: list[catalog.Entry], covers: dict[str, str] | None = None) ->
             "games": games}
 
 
+def _reject_export_link(path: Path) -> None:
+    """Impede que a exportação atravesse symlinks ou junctions no destino."""
+    import stat
+
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    attrs = getattr(info, "st_file_attributes", 0)
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    if stat.S_ISLNK(info.st_mode) or attrs & reparse:
+        raise OSError(f"Destino de exportação contém link ou junction: {path}")
+    if not stat.S_ISDIR(info.st_mode):
+        raise OSError(f"Destino de exportação não é uma pasta: {path}")
+
+
 def write_folder(dest: Path, data: dict, cover_bytes: dict[str, bytes]) -> Path:
     """Grava catalog.json e covers/ numa pasta pronta para copiar para o repositório."""
+    import os
+    import tempfile
+
     dest = Path(dest)
-    (dest / "covers").mkdir(parents=True, exist_ok=True)
+    dest.mkdir(parents=True, exist_ok=True)
+    _reject_export_link(dest)
+    covers_dir = dest / "covers"
+    _reject_export_link(covers_dir)
+    covers_dir.mkdir(exist_ok=True)
+    _reject_export_link(covers_dir)
+
     for rel, blob in cover_bytes.items():
-        if not _SAFE_COVER.match(rel):
+        if not _SAFE_COVER.fullmatch(rel):
             continue
-        (dest / rel).write_bytes(blob)
+        target = dest / rel
+        fd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=covers_dir)
+        temp = Path(temp_name)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(blob)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp, target)
+        finally:
+            try:
+                temp.unlink()
+            except FileNotFoundError:
+                pass
     save_json(dest / "catalog.json", data)
     return dest / "catalog.json"
 
