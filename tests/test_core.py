@@ -351,6 +351,23 @@ class InstallFlow(unittest.TestCase):
         self.assertFalse((self.tmp / "games" / "Game" / "v1.0.0").exists())
         self.assertFalse(any((self.tmp / "dl").iterdir()))
 
+    def test_repair_preserves_preexisting_reparo_directory(self):
+        folder = self.tmp / "games" / "Game" / "v1.0.0"
+        folder.mkdir(parents=True)
+        old_staging = folder.with_name(folder.name + ".reparo")
+        old_staging.mkdir()
+        sentinel = old_staging / "keep.txt"
+        sentinel.write_text("não apagar", encoding="utf-8")
+
+        repaired = installer.repair(
+            FakeClient(self.payload), self.rel, self._asset(), folder, self.tmp / "dl"
+        )
+
+        self.assertEqual(repaired, 1)
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "não apagar")
+        self.assertEqual((folder / "Game" / "Game.exe").read_bytes(), b"MZ")
+        self.assertEqual(list(folder.parent.glob(f".{folder.name}.reparo-*")), [])
+
 
 class CatalogTests(unittest.TestCase):
     def test_parse_repo(self):
