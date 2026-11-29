@@ -1786,7 +1786,7 @@ class MainWindow(QMainWindow):
         old = [v.get("folder") for v in versions if v.get("version") != row.rec.get("version")]
         if not old:
             return
-        root = paths.safe_game_root(row.rec.get("root") or "", row.entry.repo)
+        root = paths.safe_game_root(row.rec.get("root") or "", row.entry.repo, self.settings.install_dir())
         if root is None or any(paths.safe_version_folder(folder, root) is None for folder in old):
             QMessageBox.warning(
                 self, "Limpar versões antigas",
