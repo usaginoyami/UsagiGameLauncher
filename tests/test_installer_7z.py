@@ -27,6 +27,29 @@ class SevenZipExtraction(unittest.TestCase):
             z.write(self.source, arcname=arcname)
         return self.archive
 
+    def test_detects_windows_reparse_points(self):
+        fake_stat = types.SimpleNamespace(
+            st_mode=installer.stat.S_IFDIR | 0o755,
+            st_file_attributes=0x400,
+        )
+        with patch.object(Path, "lstat", return_value=fake_stat):
+            self.assertTrue(installer._is_link_or_junction(self.tmp / "reparse-dir"))
+
+    def test_rejects_reparse_point_before_creating_child_directory(self):
+        parent = self.tmp / "reparse-parent"
+        child = parent / "child"
+        original = installer._is_link_or_junction
+
+        def report_reparse(path):
+            if Path(path) == parent:
+                return True
+            return original(Path(path))
+
+        with patch.object(installer, "_is_link_or_junction", side_effect=report_reparse):
+            with self.assertRaises(InstallError):
+                installer._ensure_real_directory(child)
+        self.assertFalse(child.exists())
+
     def test_extracts_regular_files_and_reports_completion(self):
         self._archive_with("data/game.bin")
         dest = self.tmp / "out"
