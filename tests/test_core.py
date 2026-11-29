@@ -81,6 +81,34 @@ class SafeGameDeletionPaths(unittest.TestCase):
             self.skipTest("sem suporte a symlink")
         self.assertIsNone(paths.safe_manual_restore_folder(str(parent_link / "Game")))
 
+    def test_rejects_windows_reparse_points_in_guarded_paths(self):
+        target = self.root
+        real_lstat = Path.lstat
+
+        def fake_lstat(path, *args, **kwargs):
+            if Path(path) == target:
+                return mock.Mock(st_mode=stat.S_IFDIR, st_file_attributes=0x400)
+            return real_lstat(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "lstat", fake_lstat):
+            self.assertTrue(paths._is_link_or_junction(target))
+            self.assertIsNone(paths.safe_game_root(
+                str(target), "owner/GameRepo", str(self.tmp / "Games")))
+            self.assertFalse(backup._safe_backup_dir(target))
+
+    def test_rejects_windows_reparse_point_manual_restore_target(self):
+        manual = self.tmp / "manual-reparse"
+        manual.mkdir()
+        real_lstat = Path.lstat
+
+        def fake_lstat(path, *args, **kwargs):
+            if Path(path) == manual:
+                return mock.Mock(st_mode=stat.S_IFDIR, st_file_attributes=0x400)
+            return real_lstat(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "lstat", fake_lstat):
+            self.assertIsNone(paths.safe_manual_restore_folder(str(manual)))
+
     def test_manual_restore_validates_executable_is_inside_folder(self):
         manual = self.tmp / "manual-exe"
         manual.mkdir()

@@ -48,10 +48,27 @@ def resource_path(rel: str) -> Path:
 
 
 def _is_link_or_junction(path: Path) -> bool:
-    if path.is_symlink():
+    """Detecta symlinks, junctions e qualquer reparse point do Windows."""
+    import stat
+
+    path = Path(path)
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    attrs = getattr(info, "st_file_attributes", 0)
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    if attrs & reparse:
         return True
     is_junction = getattr(path, "is_junction", None)
-    return bool(is_junction()) if callable(is_junction) else False
+    try:
+        return bool(is_junction()) if callable(is_junction) else False
+    except OSError:
+        return True
 
 
 def safe_game_root(root: str | os.PathLike, repo: str, install_dir: str | os.PathLike) -> Path | None:

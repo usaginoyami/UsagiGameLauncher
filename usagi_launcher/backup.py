@@ -35,13 +35,20 @@ BACKUP_DIR = "_backups"
 
 
 def _is_link_or_junction(path: Path) -> bool:
-    """Detecta links e junctions sem seguir o destino."""
+    """Detecta symlinks, junctions e qualquer reparse point do Windows."""
     path = Path(path)
     try:
-        if path.is_symlink():
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode):
+            return True
+        attrs = getattr(info, "st_file_attributes", 0)
+        reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+        if attrs & reparse:
             return True
         is_junction = getattr(path, "is_junction", None)
         return bool(is_junction()) if callable(is_junction) else False
+    except FileNotFoundError:
+        return False
     except OSError:
         return True
 
