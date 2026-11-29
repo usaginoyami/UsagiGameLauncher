@@ -166,6 +166,36 @@ class Backup(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), b"KEEP")
         self.assertTrue(planted.is_symlink())
 
+    def test_backup_rejects_symlinked_backup_directory(self):
+        outside = self.tmp / "outside-backups"
+        outside.mkdir()
+        planted = outside / "old.zip"
+        planted.write_bytes(b"KEEP")
+        link = self.tmp / "Game" / backup.BACKUP_DIR
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        with self.assertRaises(OSError):
+            backup.make_backup(self.old, link, "v1")
+        self.assertEqual(planted.read_bytes(), b"KEEP")
+        self.assertEqual(list(outside.iterdir()), [planted])
+        self.assertEqual(backup.list_backups(link), [])
+
+    def test_prune_ignores_symlinked_backup_directory_and_zip_links(self):
+        outside = self.tmp / "outside-prune"
+        outside.mkdir()
+        keep = outside / "keep.zip"
+        keep.write_bytes(b"KEEP")
+        link = self.tmp / "backup-dir-link"
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        backup.prune(link, keep=0)
+        self.assertEqual(keep.read_bytes(), b"KEEP")
+        self.assertEqual(backup.list_backups(link), [])
+
     def test_no_backup_when_nothing_to_save(self):
         empty = self.tmp / "E"
         (empty / "x").mkdir(parents=True)
