@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 from pathlib import Path
 
@@ -695,6 +696,37 @@ class SelfUpdate(unittest.TestCase):
         self.assertIn("UsagiGameLauncher.exe", bat)
         self.assertIn("\r\n", bat)
         self.assertNotIn("del /s", bat.lower())  # nunca apaga a pasta do programa
+
+    def test_start_updater_uses_exclusive_script_per_run(self):
+        root = Path(tempfile.mkdtemp())
+        work = root / "update"
+        work.mkdir()
+        app = root / "app"
+        app.mkdir()
+        legacy = work / "aplicar_atualizacao.bat"
+        legacy.write_text("preservar", encoding="utf-8")
+        with mock.patch.object(selfupdate.sys, "executable", str(app / "UsagiGameLauncher.exe")), \
+             mock.patch("subprocess.Popen") as popen:
+            selfupdate.start_updater(root / "stage1" / "novo", work)
+            selfupdate.start_updater(root / "stage2" / "novo", work)
+        scripts = sorted(work.glob(".aplicar-atualizacao-*.bat"))
+        self.assertEqual(len(scripts), 2)
+        self.assertNotEqual(scripts[0], scripts[1])
+        self.assertEqual(legacy.read_text(encoding="utf-8"), "preservar")
+        self.assertEqual(popen.call_count, 2)
+        self.assertEqual(popen.call_args_list[0].args[0][2], str(scripts[1]))
+
+    def test_start_updater_removes_script_if_launch_fails(self):
+        root = Path(tempfile.mkdtemp())
+        work = root / "update"
+        work.mkdir()
+        app = root / "app"
+        app.mkdir()
+        with mock.patch.object(selfupdate.sys, "executable", str(app / "UsagiGameLauncher.exe")), \
+             mock.patch("subprocess.Popen", side_effect=OSError("falha")):
+            with self.assertRaises(OSError):
+                selfupdate.start_updater(root / "stage" / "novo", work)
+        self.assertEqual(list(work.glob(".aplicar-atualizacao-*.bat")), [])
 
     def test_updater_escapes_percent_in_all_paths(self):
         bat = selfupdate.build_updater_script(
