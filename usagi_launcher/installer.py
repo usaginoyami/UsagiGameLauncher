@@ -453,11 +453,21 @@ def install(client: GitHubClient, release: Release, asset: Asset, game_name: str
                 progress("Verificando", 0, 0)
             if sha256_file(archive, cancel) != expected:
                 raise InstallError("O SHA-256 do arquivo baixado não confere. Instalação cancelada.")
-        folder.mkdir(parents=True, exist_ok=True)
+        folder_preexisted = folder.exists()
+        _ensure_real_directory(folder)
         try:
             extract(archive, folder, rep("Extraindo"), cancel)
         except BaseException:
-            shutil.rmtree(folder, ignore_errors=True)
+            # Só remova uma pasta criada por esta instalação; nunca atravesse
+            # um ancestral que tenha virado link/reparse point.
+            if (not folder_preexisted and not _is_link_or_junction(folder)
+                    and folder.is_dir()):
+                try:
+                    _ensure_real_directory(folder.parent)
+                except InstallError:
+                    pass
+                else:
+                    shutil.rmtree(folder, ignore_errors=True)
             raise
     finally:
         try:
