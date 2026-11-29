@@ -92,20 +92,28 @@ def _inside(base: Path, target: Path) -> bool:
 
 
 def _is_link_or_junction(path: Path) -> bool:
-    if path.is_symlink():
+    """Detecta symlinks e qualquer reparse point do Windows sem seguir o destino."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    if stat.S_ISLNK(info.st_mode):
         return True
-    is_junction = getattr(path, "is_junction", None)
-    return bool(is_junction()) if callable(is_junction) else False
+    attrs = getattr(info, "st_file_attributes", 0)
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(attrs & reparse)
 
 
 def _ensure_real_directory(path: Path) -> Path:
     """Cria/valida a pasta sem atravessar symlinks ou junctions preexistentes."""
     path = Path(os.path.abspath(path))
     current = Path(path.anchor)
+    if _is_link_or_junction(current):
+        raise InstallError(f"Destino contém link ou reparse point: {current}")
     for part in path.parts[1:]:
         current = current / part
         if _is_link_or_junction(current):
-            raise InstallError(f"Destino contém link ou junction: {current}")
+            raise InstallError(f"Destino contém link ou reparse point: {current}")
         try:
             current.mkdir()
         except FileExistsError:
@@ -156,12 +164,8 @@ def _validated_member_path(dest: Path, raw_name: str, archive_label: str,
     current = dest
     for part in clean.split("/"):
         current = current / part
-        is_link = current.is_symlink()
-        is_junction = getattr(current, "is_junction", None)
-        if not is_link and callable(is_junction):
-            is_link = is_junction()
-        if is_link:
-            raise InstallError(f"Destino contém link ou junction: {current}")
+        if _is_link_or_junction(current):
+            raise InstallError(f"Destino contém link ou reparse point: {current}")
     return target, is_dir
 
 
