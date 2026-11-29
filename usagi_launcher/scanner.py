@@ -63,7 +63,9 @@ def describe(folder: Path) -> tuple[Path, str, str]:
     folder = Path(folder)
     if _VERSION_DIR.match(folder.name) and folder.parent != folder:
         return folder.parent, folder.name, folder.parent.name
-    return folder.parent, "manual", folder.name
+    # Uma instalação manual não tem uma pasta-pai exclusiva de versões.
+    # A pasta do jogo é o único alvo seguro para desinstalação.
+    return folder, "manual", folder.name
 
 
 def _has_game_exe(folder: Path) -> bool:
