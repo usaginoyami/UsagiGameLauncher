@@ -1213,7 +1213,7 @@ class MainWindow(QMainWindow):
             return
         if QMessageBox.question(
                 self, "Atualizar o launcher",
-                f"Baixar {rel.tag} e reiniciar o launcher agora?\n\nSeus jogos, saves e "
+                f"Baixar {_html_text(rel.tag)} e reiniciar o launcher agora?\n\nSeus jogos, saves e "
                 "configurações não são alterados.") != QMessageBox.StandardButton.Yes:
             return
         work = paths.sub_dir("update")
@@ -1565,7 +1565,7 @@ class MainWindow(QMainWindow):
             if not (n_up or n_rm or n_cv):
                 self.statusBar().showMessage("Nada novo no GitHub: seu catálogo já está igual.")
                 return
-            names = ", ".join(e.name for e in plan["upsert"][:6]) + ("…" if n_up > 6 else "")
+            names = ", ".join(_html_text(e.name) for e in plan["upsert"][:6]) + ("…" if n_up > 6 else "")
             if QMessageBox.question(
                     self, "Importar do GitHub",
                     f"Encontrei no catálogo publicado:\n\n• {n_up} jogo(s) novos ou editados {('(' + names + ')') if n_up else ''}"
