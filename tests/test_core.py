@@ -749,3 +749,21 @@ class BackupRestoreWindowsPathValidation(unittest.TestCase):
             z.writestr("saves", b"file")
         with self.assertRaises(backup.BackupError):
             backup.restore(self.archive, self.target)
+
+
+class BackupRestoreWindowsDeviceNames(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.archive = self.tmp / "backup.zip"
+        self.target = self.tmp / "restored"
+
+    def test_skips_additional_windows_device_names(self):
+        names = ["saves/CONIN$", "saves/CONOUT$.txt", "saves/CLOCK$",
+                 "saves/COM¹", "saves/COM².log", "saves/COM³",
+                 "saves/LPT¹", "saves/LPT².txt", "saves/LPT³",
+                 "saves/valid.sav"]
+        with zipfile.ZipFile(self.archive, "w") as z:
+            for name in names:
+                z.writestr(name, b"payload")
+        self.assertEqual(backup.restore(self.archive, self.target), 1)
+        self.assertEqual((self.target / "saves" / "valid.sav").read_bytes(), b"payload")
