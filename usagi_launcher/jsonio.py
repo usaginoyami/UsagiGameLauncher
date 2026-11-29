@@ -64,11 +64,13 @@ def _backup_file(source: Path, backup: Path) -> None:
     _reject_link(source)
     _reject_link(backup)
     temp = backup.with_name(backup.name + ".tmp")
+    temp_created = False
     try:
         with _open_regular_read(source) as src:
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
             flags |= getattr(os, "O_NOFOLLOW", 0)
             fd = os.open(temp, flags, 0o600)
+            temp_created = True
             try:
                 with os.fdopen(fd, "wb") as dst:
                     shutil.copyfileobj(src.buffer, dst)
@@ -82,11 +84,13 @@ def _backup_file(source: Path, backup: Path) -> None:
                 raise
         _reject_link(backup)
         os.replace(temp, backup)
+        temp_created = False
     finally:
-        try:
-            temp.unlink()
-        except FileNotFoundError:
-            pass
+        if temp_created:
+            try:
+                temp.unlink()
+            except FileNotFoundError:
+                pass
 
 
 def load_json(path: str | os.PathLike, default: Any) -> Any:
@@ -115,14 +119,18 @@ def save_json(path: str | os.PathLike, data: Any) -> None:
     def write_json(stream) -> None:
         json.dump(data, stream, ensure_ascii=False, indent=2)
 
+    temp_created = False
     try:
         _write_new_file(tmp, write_json)
+        temp_created = True
         if path.exists():
             _backup_file(path, backup)
         _reject_link(path)
         os.replace(tmp, path)
+        temp_created = False
     finally:
-        try:
-            tmp.unlink()
-        except FileNotFoundError:
-            pass
+        if temp_created:
+            try:
+                tmp.unlink()
+            except FileNotFoundError:
+                pass
