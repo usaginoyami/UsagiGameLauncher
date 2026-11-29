@@ -31,6 +31,7 @@ jobs:
       - name: Executar suíte completa
         run: |
           python tests/test_core.py
+          python tests/test_jsonio.py
           python tests/test_covers.py
           python tests/test_extras.py
           python tests/test_installer_7z.py
