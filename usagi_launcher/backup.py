@@ -84,6 +84,18 @@ def _regular_file_stat(path: Path):
     return info
 
 
+def _validate_open_zip(z: zipfile.ZipFile, path: Path) -> None:
+    """Confere que o ZIP aberto veio do arquivo regular selecionado, sem link/reparse point."""
+    try:
+        opened = os.fstat(z.fp.fileno())
+    except (AttributeError, OSError, ValueError) as e:
+        raise BackupError("Não foi possível validar o arquivo de backup aberto.") from e
+    current = _regular_file_stat(path)
+    if (current is None or not stat.S_ISREG(opened.st_mode)
+            or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino)):
+        raise BackupError("O backup precisa ser um arquivo ZIP regular, sem links simbólicos ou arquivos especiais.")
+
+
 def _walk(folder: Path):
     """Percorre apenas diretórios reais e produz apenas arquivos regulares."""
     folder = Path(folder)
@@ -284,10 +296,13 @@ MAX_RESTORE_TOTAL_BYTES = 20 * 1024 ** 3
 def restore(backup_zip: Path, target: Path) -> int:
     """Restaura backup sem permitir traversal, links ou consumo ilimitado de disco."""
     target = Path(target)
-    target.mkdir(parents=True, exist_ok=True)
-    root = target.resolve()
+    backup_zip = Path(backup_zip)
+    if not _safe_backup_dir(target, create=True):
+        raise BackupError("A pasta de destino da restauração não é segura ou contém links simbólicos.")
+    root = target.resolve(strict=True)
     n = total = 0
     with zipfile.ZipFile(backup_zip) as z:
+        _validate_open_zip(z, backup_zip)
         infos = z.infolist()
         if len(infos) > MAX_RESTORE_ENTRIES:
             raise BackupError("O backup contém arquivos demais.")
