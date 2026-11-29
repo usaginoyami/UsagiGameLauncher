@@ -20,6 +20,11 @@ class ShortcutError(Exception):
     pass
 
 
+MAX_SHORTCUTS_BYTES = 16 * 1024 * 1024
+MAX_VDF_DEPTH = 64
+MAX_VDF_ENTRIES = 100_000
+
+
 def _safe_file_name(name: str) -> str:
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", name).strip(" .")
     return re.sub(r"\s+", " ", cleaned)[:80] or "Jogo"
@@ -71,7 +76,10 @@ def _read_shortcuts(path: Path) -> bytes | None:
     except FileNotFoundError:
         return None
     with stream:
-        return stream.read()
+        data = stream.read(MAX_SHORTCUTS_BYTES + 1)
+    if len(data) > MAX_SHORTCUTS_BYTES:
+        raise ShortcutError("O arquivo de atalhos da Steam excede o limite seguro de 16 MiB.")
+    return data
 
 
 def _backup_shortcuts(source: Path) -> Path:
@@ -174,16 +182,26 @@ def _read_cstr(data: bytes, pos: int) -> tuple[str, int]:
 
 
 def parse_vdf(data: bytes) -> dict:
-    def block(pos: int) -> tuple[dict, int]:
+    if not isinstance(data, bytes) or len(data) > MAX_SHORTCUTS_BYTES:
+        raise ShortcutError("O arquivo de atalhos da Steam excede o limite seguro de 16 MiB.")
+    entry_count = 0
+
+    def block(pos: int, depth: int = 0) -> tuple[dict, int]:
+        nonlocal entry_count
+        if depth > MAX_VDF_DEPTH:
+            raise ShortcutError("O arquivo de atalhos da Steam tem blocos aninhados demais.")
         out: dict = {}
         while pos < len(data):
             kind = data[pos]
             pos += 1
             if kind == 8:
                 return out, pos
+            entry_count += 1
+            if entry_count > MAX_VDF_ENTRIES:
+                raise ShortcutError("O arquivo de atalhos da Steam contém entradas demais.")
             key, pos = _read_cstr(data, pos)
             if kind == 0:
-                out[key], pos = block(pos)
+                out[key], pos = block(pos, depth + 1)
             elif kind == 1:
                 out[key], pos = _read_cstr(data, pos)
             elif kind == 2:

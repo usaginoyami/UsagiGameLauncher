@@ -37,6 +37,24 @@ class SteamShortcutFileSafety(unittest.TestCase):
         self.assertTrue(list(self.config.glob("shortcuts.vdf.usagi-*.bak")))
         self.assertEqual(len(parse_vdf(target.read_bytes())["shortcuts"]), 1)
 
+    def test_parser_rejects_oversized_vdf(self):
+        from usagi_launcher.shortcuts import MAX_SHORTCUTS_BYTES
+        with self.assertRaises(ShortcutError):
+            parse_vdf(b"x" * (MAX_SHORTCUTS_BYTES + 1))
+
+    def test_parser_rejects_excessive_nesting(self):
+        from usagi_launcher.shortcuts import MAX_VDF_DEPTH
+        nested = (b"\x00k\x00" * (MAX_VDF_DEPTH + 2)) + (b"\x08" * (MAX_VDF_DEPTH + 3))
+        with self.assertRaises(ShortcutError):
+            parse_vdf(nested)
+
+    def test_parser_rejects_excessive_entries(self):
+        from usagi_launcher.shortcuts import MAX_VDF_ENTRIES
+        entries = b"".join(b"\x01k" + str(i).encode("ascii") + b"\x00v\x00"
+                           for i in range(MAX_VDF_ENTRIES + 1)) + b"\x08"
+        with self.assertRaises(ShortcutError):
+            parse_vdf(entries)
+
     def test_userdata_symlink_is_rejected(self):
         outside = self.root / "outside"
         outside.mkdir()
