@@ -105,10 +105,27 @@ def load_json(path: str | os.PathLike, default: Any) -> Any:
     return default
 
 
+def _ensure_real_directory(path: Path) -> None:
+    """Cria diretórios um a um, recusando symlinks/junctions em toda a cadeia."""
+    path = Path(path)
+    current = Path(path.anchor)
+    _reject_link(current)
+    for part in path.parts[1:]:
+        current = current / part
+        try:
+            current.mkdir()
+        except FileExistsError:
+            pass
+        _reject_link(current)
+        if not current.is_dir():
+            raise OSError(f"Não é um diretório real: {current.name}")
+
+
 def save_json(path: str | os.PathLike, data: Any) -> None:
     """Grava JSON atomicamente, recusando links nos destinos e arquivos auxiliares."""
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    _ensure_real_directory(path.parent)
+    _reject_link(path.parent)
     tmp = path.with_suffix(path.suffix + ".tmp")
     backup = path.with_suffix(path.suffix + ".bak")
 
