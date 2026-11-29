@@ -24,6 +24,46 @@ def A(name, size=1000, digest=""):
     return Asset(name=name, size=size, url="https://example.invalid/" + name, digest=digest)
 
 
+class SafeGameDeletionPaths(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.root = self.tmp / "Games" / "GameRepo"
+        self.version = self.root / "v1"
+        self.version.mkdir(parents=True)
+
+    def test_accepts_exclusive_repo_root_and_direct_version(self):
+        root = paths.safe_game_root(str(self.root), "owner/GameRepo")
+        self.assertEqual(root, self.root.resolve())
+        self.assertEqual(paths.safe_version_folder(str(self.version), root), self.version.resolve())
+
+    def test_rejects_root_with_wrong_repo_name(self):
+        self.assertIsNone(paths.safe_game_root(str(self.root), "owner/OtherGame"))
+
+    def test_rejects_version_outside_game_root(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        self.assertIsNone(paths.safe_version_folder(str(outside), self.root))
+
+    def test_rejects_manual_folder_outside_configured_install_dir(self):
+        install_dir = self.tmp / "launcher-games"
+        install_dir.mkdir()
+        self.assertIsNone(paths.safe_manual_folder(str(self.version), str(install_dir)))
+
+    def test_accepts_manual_folder_inside_configured_install_dir(self):
+        install_dir = self.tmp / "launcher-games"
+        game = install_dir / "ManualGame"
+        game.mkdir(parents=True)
+        self.assertEqual(paths.safe_manual_folder(str(game), str(install_dir)), game.resolve())
+
+    def test_rejects_symlinked_game_root(self):
+        link = self.tmp / "Games" / "GameRepoLink"
+        try:
+            link.symlink_to(self.root, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        self.assertIsNone(paths.safe_game_root(str(link), "owner/GameRepoLink"))
+
+
 class AssetPicking(unittest.TestCase):
     def test_prefers_windows_zip(self):
         assets = [A("Game-Linux-X64.zip"), A("Game-Windows.zip"), A("Game-macOS.dmg"),
