@@ -297,12 +297,12 @@ def restore(backup_zip: Path, target: Path) -> int:
     """Restaura backup sem permitir traversal, links ou consumo ilimitado de disco."""
     target = Path(target)
     backup_zip = Path(backup_zip)
-    if not _safe_backup_dir(target, create=True):
-        raise BackupError("A pasta de destino da restauração não é segura ou contém links simbólicos.")
-    root = target.resolve(strict=True)
     n = total = 0
     with zipfile.ZipFile(backup_zip) as z:
         _validate_open_zip(z, backup_zip)
+        if not _safe_backup_dir(target, create=True):
+            raise BackupError("A pasta de destino da restauração não é segura ou contém links simbólicos.")
+        root = target.resolve(strict=True)
         infos = z.infolist()
         if len(infos) > MAX_RESTORE_ENTRIES:
             raise BackupError("O backup contém arquivos demais.")
