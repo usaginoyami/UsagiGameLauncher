@@ -5,6 +5,7 @@ import json
 import os
 import socket
 import threading
+import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -283,7 +284,7 @@ class GitHubClient:
         if expected_size > MAX_DOWNLOAD_BYTES:
             raise GitHubError("O arquivo excede o limite seguro de 20 GiB.")
         dest.parent.mkdir(parents=True, exist_ok=True)
-        part = dest.with_name(dest.name + ".part")
+        part: Path | None = None
         try:
             current = url
             response = None
@@ -316,7 +317,11 @@ class GitHubClient:
                 if total > MAX_DOWNLOAD_BYTES:
                     raise GitHubError("O download excede o limite seguro de 20 GiB.")
                 done = 0
-                with open(part, "wb") as f:
+                fd, part_name = tempfile.mkstemp(
+                    prefix=f".{dest.name}.", suffix=".part", dir=dest.parent
+                )
+                part = Path(part_name)
+                with os.fdopen(fd, "wb") as f:
                     for chunk in response.iter_content(256 * 1024):
                         if cancel is not None and cancel.is_set():
                             raise Cancelled()
@@ -330,10 +335,12 @@ class GitHubClient:
             if total and done != total:
                 raise GitHubError("Download incompleto: tamanho recebido diferente do esperado.")
             os.replace(part, dest)
+            part = None
         except BaseException:
-            try:
-                part.unlink()
-            except OSError:
-                pass
+            if part is not None:
+                try:
+                    part.unlink()
+                except OSError:
+                    pass
             raise
         return dest
