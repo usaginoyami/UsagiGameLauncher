@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 import os
 import socket
 import threading
@@ -20,7 +21,7 @@ API = "https://api.github.com"
 USER_AGENT = "UsagiGameLauncher/1.0"
 MAX_CACHE_ENTRIES = 400
 MAX_DOWNLOAD_BYTES = 20 * 1024 ** 3
-MAX_API_RESPONSE_BYTES = 5 * 1024 * 1024  # limite para evitar consumo ilimitado de disco
+MAX_API_RESPONSE_BYTES = 5 * 1024 * 1024  # limite para evitar consumo ilimitado de memória
 
 
 @dataclass
