@@ -49,3 +49,4 @@ jobs:
           python tests/test_edition.py
           python tests/test_image_utils.py
           python tests/test_scanner.py
+          python tests/test_ui_security.py
