@@ -129,6 +129,40 @@ class External(unittest.TestCase):
         self.assertEqual(by["ext/a"].link, "https://x.itch.io/a")
         self.assertEqual(by["ext/b"].link, "")
 
+    def test_external_links_reject_credentials_local_ips_and_unsafe_hosts(self):
+        from usagi_launcher import catalog
+        for value in (
+            "http://example.com/game",
+            "https://user:pass@example.com/game",
+            "https://127.0.0.1/game",
+            "https://10.0.0.8/game",
+            "https://[::1]/game",
+            "https://localhost/game",
+            "https://printer.local/game",
+            "https://example.com:8443/game",
+            "https://example.com\\\\@127.0.0.1/game",
+            "https://example.com/line\\nbreak",
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(catalog.safe_external_url(value), "")
+        self.assertEqual(
+            catalog.safe_external_url("https://x.itch.io/game"),
+            "https://x.itch.io/game",
+        )
+
+    def test_external_entry_never_exposes_unsafe_link(self):
+        from usagi_launcher import catalog
+        entry = Entry("ext/game", name="Game", link="https://127.0.0.1/")
+        self.assertEqual(entry.url, "")
+        raw = {"schema": 1, "games": [{
+            "repo": "ext/game", "name": "Game",
+            "link": "https://user:pass@example.com/game",
+            "homepage": "https://localhost/",
+        }]}
+        parsed = published.parse(raw)[0]
+        self.assertEqual(parsed.link, "")
+        self.assertEqual(parsed.homepage, "")
+
 
 class ImportPlan(unittest.TestCase):
     def test_new_edited_removed_and_covers(self):
