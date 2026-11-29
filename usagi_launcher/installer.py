@@ -407,7 +407,7 @@ def repair(client: GitHubClient, release: Release, asset: Asset, folder: Path, d
     tmp: Path | None = None
     client.download(asset.url, archive, rep("Baixando"), cancel, asset.size)
     try:
-        expected = parse_digest(archive, cancel) if False else parse_digest(asset.digest)
+        expected = parse_digest(asset.digest)
         if expected and sha256_file(archive, cancel) != expected:
             raise InstallError("O SHA-256 do arquivo baixado não confere. Nada foi alterado.")
         tmp = Path(tempfile.mkdtemp(prefix=f".{folder.name}.reparo-", dir=folder.parent))
