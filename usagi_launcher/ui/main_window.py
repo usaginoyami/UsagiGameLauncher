@@ -2004,27 +2004,42 @@ class MainWindow(QMainWindow):
                 self._restore_zip(row, Path(f))
 
     def _restore_zip(self, row: "Row", zip_path: Path) -> None:
+        if getattr(self, "_restore_task", None) is not None:
+            self.statusBar().showMessage("Já existe uma restauração em andamento.")
+            return
         if QMessageBox.question(
                 self, "Restaurar backup",
                 f"Restaurar {zip_path.name} em {row.entry.name}?\n\nOs arquivos do backup substituem os "
                 "atuais na pasta instalada.") != QMessageBox.StandardButton.Yes:
             return
-        try:
-            rec = row.rec
+
+        rec = dict(row.rec)
+        repo = row.entry.repo
+        name = row.entry.name
+        install_dir = self.settings.install_dir()
+
+        def work(task: Task) -> int:
             folder = rec.get("folder")
             if rec.get("version") == "manual":
                 target = paths.safe_manual_restore_folder(folder, rec.get("exe") or None)
             else:
-                root = paths.safe_game_root(rec.get("root"), row.entry.repo, self.settings.install_dir())
+                root = paths.safe_game_root(rec.get("root"), repo, install_dir)
                 target = paths.safe_version_folder(folder, root) if root is not None else None
             if target is None:
                 raise ValueError("A pasta de instalação não passou na validação de segurança. "
                                  "Verifique o registro do jogo e os links simbólicos.")
-            n = backup.restore(zip_path, target)
-        except (OSError, ValueError, zipfile.BadZipFile, backup.BackupError) as e:
+            return backup.restore(zip_path, target)
+
+        def ok(n: int) -> None:
+            self._restore_task = None
+            self.statusBar().showMessage(f"{n} arquivo(s) restaurado(s) de {zip_path.name}.")
+
+        def err(e: Exception) -> None:
+            self._restore_task = None
             QMessageBox.warning(self, "Falha ao restaurar", str(e))
-            return
-        self.statusBar().showMessage(f"{n} arquivo(s) restaurado(s) de {zip_path.name}.")
+
+        self._restore_task = self.runner.run(work, ok, err)
+        self.statusBar().showMessage(f"Restaurando backup de {name}…")
 
     def backup_now(self, key: str | None) -> None:
         """Backup sob demanda: só saves e configurações, ou o jogo inteiro, no destino escolhido."""
