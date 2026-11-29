@@ -191,7 +191,9 @@ def parse_vdf(data: bytes) -> dict:
         if depth > MAX_VDF_DEPTH:
             raise ShortcutError("O arquivo de atalhos da Steam tem blocos aninhados demais.")
         out: dict = {}
-        while pos < len(data):
+        while True:
+            if pos >= len(data):
+                raise ShortcutError("O arquivo de atalhos da Steam está truncado: bloco sem terminador.")
             kind = data[pos]
             pos += 1
             if kind == 8:
@@ -212,7 +214,9 @@ def parse_vdf(data: bytes) -> dict:
         return out, pos
 
     try:
-        parsed, _ = block(0)
+        parsed, end = block(0)
+        if end != len(data):
+            raise ShortcutError("O arquivo de atalhos da Steam contém dados extras após o bloco principal.")
     except (ValueError, struct.error, IndexError) as e:
         raise ShortcutError("Não consegui ler o arquivo de atalhos da Steam.") from e
     return parsed
