@@ -1795,8 +1795,8 @@ class MainWindow(QMainWindow):
             return
         ans = QMessageBox.question(
             self, "Limpar versões antigas",
-            "Apagar as pastas das versões antigas?\\n\\n" + "\\n".join(str(p) for p in old) +
-            "\\n\\nSaves e configurações guardados dentro delas serão perdidos.",
+            "Apagar as pastas das versões antigas?\n\n" + "\n".join(str(p) for p in old) +
+            "\n\nSaves e configurações guardados dentro delas serão perdidos.",
             defaultButton=QMessageBox.StandardButton.No)
         if ans == QMessageBox.StandardButton.Yes:
             removed = self.library.drop_old_versions(row.rec["repo"])
@@ -1840,10 +1840,10 @@ class MainWindow(QMainWindow):
                 return
             target = root
             delete_files = True
-        message = (f"Apagar {row.entry.name} do disco?\\n\\n{target}\\n\\n"
+        message = (f"Apagar {row.entry.name} do disco?\n\n{target}\n\n"
                    "Saves e configurações guardados dentro dessa pasta serão perdidos."
                    if delete_files else
-                   f"Remover {row.entry.name} da biblioteca?\\n\\nOs arquivos permanecerão em {folder}.")
+                   f"Remover {row.entry.name} da biblioteca?\n\nOs arquivos permanecerão em {folder}.")
         ans = QMessageBox.question(
             self, "Desinstalar", message, defaultButton=QMessageBox.StandardButton.No)
         if ans != QMessageBox.StandardButton.Yes:
