@@ -5,7 +5,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from usagi_launcher.shortcuts import ShortcutError, add_to_steam, dump_vdf, parse_vdf
+from usagi_launcher.shortcuts import (ShortcutError, add_to_steam, dump_vdf, parse_vdf,
+                                      _backup_shortcuts, _read_shortcuts, _write_shortcuts_atomic)
 
 
 class SteamShortcutFileSafety(unittest.TestCase):
@@ -131,6 +132,36 @@ class SteamShortcutFileSafety(unittest.TestCase):
         with self.assertRaises(ShortcutError):
             self.add()
         self.assertEqual(outside.read_bytes(), b"untouched")
+
+
+    def test_read_rejects_replaced_config_parent(self):
+        outside = self.root / "outside-config"
+        outside.mkdir()
+        (outside / "shortcuts.vdf").write_bytes(b"outside")
+        self.config.rmdir()
+        self.symlink(self.config, outside, directory=True)
+        with self.assertRaises(ShortcutError):
+            _read_shortcuts(self.config / "shortcuts.vdf")
+        self.assertEqual((outside / "shortcuts.vdf").read_bytes(), b"outside")
+
+    def test_backup_rejects_replaced_config_parent(self):
+        outside = self.root / "outside-config"
+        outside.mkdir()
+        (outside / "shortcuts.vdf").write_bytes(b"outside")
+        self.config.rmdir()
+        self.symlink(self.config, outside, directory=True)
+        with self.assertRaises(ShortcutError):
+            _backup_shortcuts(self.config / "shortcuts.vdf")
+        self.assertEqual(sorted(p.name for p in outside.iterdir()), ["shortcuts.vdf"])
+
+    def test_write_rejects_replaced_config_parent(self):
+        outside = self.root / "outside-config"
+        outside.mkdir()
+        self.config.rmdir()
+        self.symlink(self.config, outside, directory=True)
+        with self.assertRaises(ShortcutError):
+            _write_shortcuts_atomic(self.config / "shortcuts.vdf", b"new data")
+        self.assertEqual(list(outside.iterdir()), [])
 
     def test_preexisting_temp_file_is_not_overwritten(self):
         temp = self.config / "shortcuts.tmp"

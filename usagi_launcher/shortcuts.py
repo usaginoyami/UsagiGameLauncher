@@ -57,6 +57,9 @@ def _require_directory(path: Path) -> None:
 
 
 def _open_regular_read(path: Path):
+    # Revalida o diretório pai no ponto de abertura; validar apenas o arquivo
+    # não impede que um diretório Steam seja trocado por junction/reparse point.
+    _require_directory(path.parent)
     _reject_link(path)
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags)
@@ -70,6 +73,7 @@ def _open_regular_read(path: Path):
 
 
 def _read_shortcuts(path: Path) -> bytes | None:
+    _require_directory(path.parent)
     _reject_link(path)
     try:
         stream = _open_regular_read(path)
@@ -84,10 +88,12 @@ def _read_shortcuts(path: Path) -> bytes | None:
 
 def _backup_shortcuts(source: Path) -> Path:
     """Cria backup exclusivo; nunca substitui um backup já existente."""
+    _require_directory(source.parent)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     for index in range(100):
         suffix = f"-{index}" if index else ""
         backup = source.with_name(f"shortcuts.vdf.usagi-{stamp}{suffix}.bak")
+        _require_directory(source.parent)
         _reject_link(backup)
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
         flags |= getattr(os, "O_NOFOLLOW", 0)
@@ -117,11 +123,13 @@ def _backup_shortcuts(source: Path) -> Path:
 
 def _write_shortcuts_atomic(target: Path, data: bytes) -> None:
     """Escreve em temporário exclusivo e troca o destino atomicamente."""
+    _require_directory(target.parent)
     _reject_link(target)
     temp = target.with_suffix(".tmp")
     _reject_link(temp)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     flags |= getattr(os, "O_NOFOLLOW", 0)
+    _require_directory(target.parent)
     fd = os.open(temp, flags, 0o600)
     created = True
     try:
@@ -129,6 +137,7 @@ def _write_shortcuts_atomic(target: Path, data: bytes) -> None:
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
+        _require_directory(target.parent)
         _reject_link(target)
         os.replace(temp, target)
         created = False
@@ -358,6 +367,7 @@ def add_to_steam(name: str, exe: str | os.PathLike, args: str = "", base: Path |
     for user in users:
         _require_directory(user)
         config = user / "config"
+        _require_directory(user)
         _reject_link(config)
         if not config.exists():
             config.mkdir()
