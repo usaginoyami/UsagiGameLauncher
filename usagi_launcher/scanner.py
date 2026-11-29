@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import installer
+from .paths import _is_link_or_junction
 
 MAX_DEPTH = 3
 MAX_DIRS = 5000
@@ -78,6 +79,22 @@ def _has_game_exe(folder: Path) -> bool:
     return False
 
 
+def _safe_scan_base(base: Path) -> bool:
+    """Recusa bases que atravessem symlinks, junctions ou reparse points."""
+    try:
+        base = Path(base)
+        if not base.is_absolute():
+            base = base.absolute()
+        current = Path(base.anchor)
+        for part in base.parts[1:]:
+            current = current / part
+            if _is_link_or_junction(current):
+                return False
+        return base.is_dir()
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
 def find_game_folders(bases: list[Path], skip: set[str] | None = None) -> list[Path]:
     """Pastas (até 3 níveis) com um executável de jogo. Não entra em links simbólicos."""
     skip = {str(Path(s).resolve()).lower() for s in (skip or set())}
@@ -86,7 +103,7 @@ def find_game_folders(bases: list[Path], skip: set[str] | None = None) -> list[P
     visited = 0
     for base in bases:
         base = Path(base)
-        if not base.is_dir():
+        if not _safe_scan_base(base):
             continue
         stack = [(base, 0)]
         while stack and visited < MAX_DIRS:
