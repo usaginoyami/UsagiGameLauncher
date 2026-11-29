@@ -4,6 +4,7 @@ import ipaddress
 import json
 import os
 import socket
+import stat
 import threading
 import tempfile
 import time
@@ -23,6 +24,46 @@ USER_AGENT = "UsagiGameLauncher/1.0"
 MAX_CACHE_ENTRIES = 400
 MAX_DOWNLOAD_BYTES = 20 * 1024 ** 3
 MAX_API_RESPONSE_BYTES = 5 * 1024 * 1024  # limite para evitar consumo ilimitado de memória
+
+
+def _ensure_download_directory(path: Path) -> Path:
+    """Cria e revalida cada componente do destino, sem atravessar links/reparse points."""
+    path = Path(os.path.abspath(path))
+    current = Path(path.anchor)
+    for part in path.parts[1:]:
+        current = current / part
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            try:
+                current.mkdir()
+            except FileExistsError:
+                pass
+            try:
+                info = current.lstat()
+            except OSError as e:
+                raise GitHubError("Diretório de download não é seguro.") from e
+        except OSError as e:
+            raise GitHubError("Não foi possível validar o diretório de download.") from e
+        attrs = getattr(info, "st_file_attributes", 0)
+        reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+        if stat.S_ISLNK(info.st_mode) or attrs & reparse or not stat.S_ISDIR(info.st_mode):
+            raise GitHubError("Destino de download contém link, junction ou componente inválido.")
+    return path
+
+
+def _reject_download_link(path: Path) -> None:
+    """Recusa links/reparse points no nome final do arquivo de download."""
+    try:
+        info = Path(path).lstat()
+    except FileNotFoundError:
+        return
+    except OSError as e:
+        raise GitHubError("Não foi possível validar o arquivo de destino.") from e
+    attrs = getattr(info, "st_file_attributes", 0)
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    if stat.S_ISLNK(info.st_mode) or attrs & reparse:
+        raise GitHubError("Destino de download não pode ser link ou junction.")
 
 
 @dataclass
@@ -280,10 +321,11 @@ class GitHubClient:
     def download(self, url: str, dest: str | os.PathLike,
                  progress: Callable[[int, int], None] | None = None,
                  cancel: threading.Event | None = None, expected_size: int = 0) -> Path:
-        dest = Path(dest)
+        dest = Path(os.path.abspath(dest))
         if expected_size > MAX_DOWNLOAD_BYTES:
             raise GitHubError("O arquivo excede o limite seguro de 20 GiB.")
-        dest.parent.mkdir(parents=True, exist_ok=True)
+        _ensure_download_directory(dest.parent)
+        _reject_download_link(dest)
         part: Path | None = None
         try:
             current = url
@@ -317,6 +359,8 @@ class GitHubClient:
                 if total > MAX_DOWNLOAD_BYTES:
                     raise GitHubError("O download excede o limite seguro de 20 GiB.")
                 done = 0
+                _ensure_download_directory(dest.parent)
+                _reject_download_link(dest)
                 fd, part_name = tempfile.mkstemp(
                     prefix=f".{dest.name}.", suffix=".part", dir=dest.parent
                 )
@@ -334,6 +378,9 @@ class GitHubClient:
                                 progress(done, total)
             if total and done != total:
                 raise GitHubError("Download incompleto: tamanho recebido diferente do esperado.")
+            _ensure_download_directory(dest.parent)
+            _reject_download_link(dest)
+            _reject_download_link(part)
             os.replace(part, dest)
             part = None
         except BaseException:
