@@ -302,16 +302,17 @@ MAX_RESTORE_TOTAL_BYTES = 20 * 1024 ** 3
 def _restore_destination_safe(root: Path, dest: Path) -> bool:
     """Revalida o caminho de escrita sem atravessar links ou sair da raiz."""
     try:
-        root = Path(root)
+        root = Path(root).resolve(strict=True)
         dest = Path(dest)
-        if not _safe_backup_dir(dest.parent):
-            return False
-        dest.resolve().relative_to(root)
         relative = dest.relative_to(root)
+        dest.resolve().relative_to(root)
         current = root
-        for part in relative.parts:
+        for index, part in enumerate(relative.parts):
             current = current / part
             if _is_link_or_junction(current):
+                return False
+            # Componentes intermediários existentes precisam ser diretórios reais.
+            if index < len(relative.parts) - 1 and current.exists() and not current.is_dir():
                 return False
         return True
     except (OSError, RuntimeError, ValueError):
