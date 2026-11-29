@@ -237,6 +237,10 @@ def make_backup(old_folder: Path, backups_dir: Path, label: str) -> Path | None:
                         continue
             raw.flush()
             os.fsync(raw.fileno())
+        if not _safe_backup_dir(dest.parent):
+            raise BackupError("A pasta de destino mudou ou deixou de ser segura durante o backup.")
+        if _is_link_or_junction(dest) or (dest.exists() and _regular_file_stat(dest) is None):
+            raise BackupError("O arquivo de destino mudou ou deixou de ser seguro durante o backup.")
         os.replace(tmp, dest)
     except BaseException:
         try:
@@ -410,17 +414,29 @@ def folder_size(folder: Path, skip_backups: bool = True) -> int:
 
 
 def _check_dest(folder: Path, dest: Path, needed: int) -> None:
-    folder, dest = Path(folder).resolve(), Path(dest).resolve()
+    folder = Path(folder).resolve()
+    # Preserve o caminho lexical do arquivo final: resolve() aqui seguiria um
+    # symlink escolhido como destino e poderia sobrescrever o arquivo apontado.
+    dest = Path(os.path.abspath(os.fspath(dest)))
+    if not _safe_backup_dir(dest.parent, create=True):
+        raise BackupError("A pasta de destino não pode conter links simbólicos ou junctions.")
     try:
+        resolved_parent = dest.parent.resolve(strict=True)
+        dest = resolved_parent / dest.name
         dest.relative_to(folder)
     except ValueError:
         pass
+    except (OSError, RuntimeError) as e:
+        raise BackupError(f"Não consegui validar a pasta de destino: {e}") from e
     else:
         raise BackupError("O backup não pode ser salvo dentro da pasta do próprio jogo.")
     if dest.suffix.lower() != ".zip":
         raise BackupError("O arquivo de backup precisa terminar em .zip.")
+    if _is_link_or_junction(dest):
+        raise BackupError("O arquivo de destino não pode ser um link simbólico ou junction.")
+    if dest.exists() and _regular_file_stat(dest) is None:
+        raise BackupError("O destino já existe e não é um arquivo regular.")
     try:
-        dest.parent.mkdir(parents=True, exist_ok=True)
         free = shutil.disk_usage(dest.parent).free
     except OSError as e:
         raise BackupError(f"Não consegui usar essa pasta: {e}") from e
