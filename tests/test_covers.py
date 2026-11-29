@@ -147,7 +147,7 @@ class Finder(unittest.TestCase):
 
     def test_readme_download_is_bounded(self):
         net = Net([("README.md", Resp(body=b"x" * (covers.MAX_README_BYTES + 1)))])
-        self.assertIsNone(covers.find_readme_image(net, "a/b"))
+        self.assertIsNone(covers._readme_text(net, "https://raw.githubusercontent.com/a/b/HEAD/README.md"))
         self.assertEqual(len(net.calls), 1)
 
     def test_readme_valid_https_redirect_is_followed(self):
