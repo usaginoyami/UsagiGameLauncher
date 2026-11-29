@@ -55,6 +55,18 @@ class SteamShortcutFileSafety(unittest.TestCase):
         with self.assertRaises(ShortcutError):
             parse_vdf(entries)
 
+    def test_parser_rejects_unterminated_root_block(self):
+        with self.assertRaises(ShortcutError):
+            parse_vdf(b"\x01key\x00value\x00")
+
+    def test_parser_rejects_unterminated_nested_block(self):
+        with self.assertRaises(ShortcutError):
+            parse_vdf(b"\x00shortcuts\x00\x01key\x00value\x00\x08")
+
+    def test_parser_rejects_trailing_bytes_after_root_block(self):
+        with self.assertRaises(ShortcutError):
+            parse_vdf(b"\x08\x01key\x00value\x00")
+
     def test_userdata_symlink_is_rejected(self):
         outside = self.root / "outside"
         outside.mkdir()
