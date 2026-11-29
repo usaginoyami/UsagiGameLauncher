@@ -89,6 +89,9 @@ def write_folder(dest: Path, data: dict, cover_bytes: dict[str, bytes]) -> Path:
     import tempfile
 
     dest = Path(dest)
+    # Validate the full path before mkdir(parents=True), which would follow
+    # a symlinked ancestor and create the destination outside the chosen tree.
+    _reject_export_link(dest)
     dest.mkdir(parents=True, exist_ok=True)
     _reject_export_link(dest)
     covers_dir = dest / "covers"
