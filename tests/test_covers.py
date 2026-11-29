@@ -293,7 +293,7 @@ class Finder(unittest.TestCase):
 
     def test_suggest_names_platform_first_with_wikipedia_fallback(self):
         class N(Net):
-            def post(self_, url, params=None, headers=None, timeout=None, data=None):
+            def post(self_, url, params=None, headers=None, timeout=None, data=None, stream=False, allow_redirects=True):
                 if "api.igdb.com" in url:
                     if "platforms =" in data:
                         return Resp(data=[{"name": "God of War", "first_release_date": 1112313600,
