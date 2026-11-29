@@ -28,6 +28,14 @@ class Resp:
         self.headers = headers or {}
         self.content = content if content is not None else json.dumps(body).encode()
         self.ok = status < 400
+        self.closed = False
+
+    def iter_content(self, chunk_size):
+        for offset in range(0, len(self.content), chunk_size):
+            yield self.content[offset:offset + chunk_size]
+
+    def close(self):
+        self.closed = True
 
     def json(self):
         if self._body is None:
