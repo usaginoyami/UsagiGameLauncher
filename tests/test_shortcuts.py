@@ -67,6 +67,31 @@ class SteamShortcutFileSafety(unittest.TestCase):
         with self.assertRaises(ShortcutError):
             parse_vdf(b"\x08\x01key\x00value\x00")
 
+    def test_dump_rejects_nul_in_keys_and_values(self):
+        with self.assertRaises(ShortcutError):
+            dump_vdf({"shortcuts": {"bad\x00key": "value"}})
+        with self.assertRaises(ShortcutError):
+            dump_vdf({"shortcuts": {"0": {"AppName": "bad\x00value"}}})
+
+    def test_dump_rejects_oversized_output(self):
+        from usagi_launcher.shortcuts import MAX_SHORTCUTS_BYTES
+        with self.assertRaises(ShortcutError):
+            dump_vdf({"value": "x" * MAX_SHORTCUTS_BYTES})
+
+    def test_dump_rejects_excessive_nesting(self):
+        from usagi_launcher.shortcuts import MAX_VDF_DEPTH
+        nested = {}
+        for _ in range(MAX_VDF_DEPTH + 1):
+            nested = {"nested": nested}
+        with self.assertRaises(ShortcutError):
+            dump_vdf(nested)
+
+    def test_add_to_vdf_rejects_non_object_shortcuts_section(self):
+        from usagi_launcher.shortcuts import add_to_vdf
+        malformed = dump_vdf({"shortcuts": "unexpected"})
+        with self.assertRaises(ShortcutError):
+            add_to_vdf(malformed, "Game", str(self.exe), str(self.root))
+
     def test_userdata_symlink_is_rejected(self):
         outside = self.root / "outside"
         outside.mkdir()
