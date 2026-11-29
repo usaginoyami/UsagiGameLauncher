@@ -13,7 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from usagi_launcher import catalog, installer, paths  # noqa: E402
-from usagi_launcher.errors import Cancelled, InstallError, RateLimitError  # noqa: E402
+from usagi_launcher.errors import Cancelled, GitHubError, InstallError, RateLimitError  # noqa: E402
 from usagi_launcher.github_api import Asset, GitHubClient, Release, pick_release  # noqa: E402
 from usagi_launcher.library import Library  # noqa: E402
 from usagi_launcher.settings import Settings  # noqa: E402
@@ -399,6 +399,73 @@ class ApiCache(unittest.TestCase):
         c = GitHubClient("", session=sess)
         c.repo_info("o/r")
         self.assertEqual(c.repo_info("o/r"), {"a": 1})
+
+
+class DownloadResponse:
+    def __init__(self, status=200, headers=None, chunks=()):
+        self.status_code = status
+        self.headers = headers or {}
+        self.ok = 200 <= status < 300
+        self.chunks = chunks
+        self.closed = False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def close(self):
+        self.closed = True
+
+    def iter_content(self, _size):
+        yield from self.chunks
+
+
+class SecureDownloads(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.session = mock.Mock()
+        self.session.headers = {}
+        self.client = GitHubClient("secret-token", session=self.session)
+
+    def test_rejects_non_https_and_local_targets_before_request(self):
+        for url in ("http://example.com/file.zip", "https://user:pass@example.com/a",
+                    "https://127.0.0.1/file", "https://[::1]/file",
+                    "https://localhost/file", "https://example.com:8443/file"):
+            with self.subTest(url=url), self.assertRaises(GitHubError):
+                self.client.download(url, self.tmp / "out.zip")
+        self.session.get.assert_not_called()
+
+    def test_rejects_https_to_http_redirect_and_cleans_partial(self):
+        self.session.get.return_value = DownloadResponse(
+            302, {"Location": "http://example.com/payload"})
+        dest = self.tmp / "out.zip"
+        with self.assertRaises(GitHubError):
+            self.client.download("https://github.com/example/file", dest)
+        self.assertFalse(dest.exists())
+        self.assertFalse((self.tmp / "out.zip.part").exists())
+        self.assertTrue(self.session.get.return_value.closed)
+
+    def test_external_redirect_does_not_receive_github_token(self):
+        self.session.get.side_effect = [
+            DownloadResponse(302, {"Location": "https://cdn.example.net/file"}),
+            DownloadResponse(200, {"Content-Length": "4"}, [b"data"]),
+        ]
+        dest = self.tmp / "out.zip"
+        self.client.download("https://github.com/example/file", dest, expected_size=4)
+        self.assertEqual(dest.read_bytes(), b"data")
+        self.assertEqual(self.session.get.call_args_list[1].kwargs["headers"]["Authorization"], None)
+        self.assertFalse(self.session.get.call_args_list[0].kwargs["allow_redirects"])
+
+    def test_rejects_incomplete_download(self):
+        self.session.get.return_value = DownloadResponse(
+            200, {"Content-Length": "5"}, [b"four"])
+        dest = self.tmp / "out.zip"
+        with self.assertRaises(GitHubError):
+            self.client.download("https://cdn.example.net/file", dest)
+        self.assertFalse(dest.exists())
+        self.assertFalse((self.tmp / "out.zip.part").exists())
 
 
 class Launch(unittest.TestCase):

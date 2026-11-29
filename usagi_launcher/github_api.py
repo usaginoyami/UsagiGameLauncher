@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import ipaddress
 import os
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import urlencode, urlparse
+from urllib.parse import urlencode, urljoin, urlsplit
 
 import requests
 
@@ -207,6 +208,28 @@ class GitHubClient:
         return data.get("items", [])
 
     # ------------------------------------------------------------- download
+    @staticmethod
+    def _validate_download_url(url: str) -> str:
+        """Aceita somente HTTPS público; redirects são validados um a um."""
+        try:
+            parsed = urlsplit(url)
+            host = (parsed.hostname or "").rstrip(".").lower()
+            port = parsed.port
+        except (TypeError, ValueError) as e:
+            raise GitHubError("URL de download inválida.") from e
+        if (parsed.scheme.lower() != "https" or not host or parsed.username is not None
+                or parsed.password is not None or port not in (None, 443)):
+            raise GitHubError("Download recusado: somente URLs HTTPS públicas são permitidas.")
+        if host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
+            raise GitHubError("Download recusado: endereço local não permitido.")
+        try:
+            address = ipaddress.ip_address(host.strip("[]"))
+        except ValueError:
+            address = None
+        if address is not None and (not address.is_global or address.is_multicast):
+            raise GitHubError("Download recusado: endereço IP não público.")
+        return host
+
     def download(self, url: str, dest: str | os.PathLike,
                  progress: Callable[[int, int], None] | None = None,
                  cancel: threading.Event | None = None, expected_size: int = 0) -> Path:
@@ -216,22 +239,39 @@ class GitHubClient:
         dest.parent.mkdir(parents=True, exist_ok=True)
         part = dest.with_name(dest.name + ".part")
         try:
-            headers = {"Accept": "*/*"}
-            host = (urlparse(url).hostname or "").lower()
-            if not (host == "github.com" or host.endswith(".github.com")
-                    or host.endswith(".githubusercontent.com")):
-                headers["Authorization"] = None  # o token do GitHub só vai para o GitHub
-            with self.session.get(url, stream=True, timeout=30, headers=headers) as r:
-                if r.status_code == 404:
+            current = url
+            response = None
+            for redirect_count in range(6):
+                host = self._validate_download_url(current)
+                headers = {"Accept": "*/*"}
+                if not (host == "github.com" or host.endswith(".github.com")
+                        or host.endswith(".githubusercontent.com")):
+                    headers["Authorization"] = None  # nunca envia PAT para CDN/host externo
+                response = self.session.get(
+                    current, stream=True, timeout=(15, 30), headers=headers,
+                    allow_redirects=False,
+                )
+                if response.status_code not in (301, 302, 303, 307, 308):
+                    break
+                location = response.headers.get("Location")
+                response.close()
+                if not location or redirect_count >= 5:
+                    raise GitHubError("Redirecionamento de download inválido ou excessivo.")
+                current = urljoin(current, location)
+            else:
+                raise GitHubError("Redirecionamento de download excessivo.")
+
+            with response:
+                if response.status_code == 404:
                     raise NotFoundError("Arquivo da release não encontrado.")
-                if not r.ok:
-                    raise GitHubError(f"Download falhou (HTTP {r.status_code}).")
-                total = int(r.headers.get("Content-Length") or expected_size or 0)
+                if not response.ok:
+                    raise GitHubError(f"Download falhou (HTTP {response.status_code}).")
+                total = int(response.headers.get("Content-Length") or expected_size or 0)
                 if total > MAX_DOWNLOAD_BYTES:
                     raise GitHubError("O download excede o limite seguro de 20 GiB.")
                 done = 0
                 with open(part, "wb") as f:
-                    for chunk in r.iter_content(256 * 1024):
+                    for chunk in response.iter_content(256 * 1024):
                         if cancel is not None and cancel.is_set():
                             raise Cancelled()
                         if chunk:
@@ -241,6 +281,8 @@ class GitHubClient:
                             done += len(chunk)
                             if progress:
                                 progress(done, total)
+            if total and done != total:
+                raise GitHubError("Download incompleto: tamanho recebido diferente do esperado.")
             os.replace(part, dest)
         except BaseException:
             try:
