@@ -652,6 +652,17 @@ class SelfUpdate(unittest.TestCase):
         self.assertIn("\r\n", bat)
         self.assertNotIn("del /s", bat.lower())  # nunca apaga a pasta do programa
 
+    def test_updater_escapes_percent_in_all_paths(self):
+        bat = selfupdate.build_updater_script(
+            Path("C:/Users/100%USERPROFILE%/AppData/Local/Usagi/update/novo"),
+            Path("C:/Apps/100%TEMP%/Usagi"),
+            4242,
+        )
+        self.assertIn('set "SRC=C:/Users/100%%USERPROFILE%%/AppData/Local/Usagi/update/novo"', bat)
+        self.assertIn('set "DST=C:/Apps/100%%TEMP%%/Usagi"', bat)
+        self.assertIn('set "BAK=C:/Users/100%%USERPROFILE%%/AppData/Local/Usagi/update/backup"', bat)
+        self.assertIn('start "" "C:/Apps/100%%TEMP%%/Usagi/UsagiGameLauncher.exe"', bat)
+
 
 class Stars(unittest.TestCase):
     def test_format(self):

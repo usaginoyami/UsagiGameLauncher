@@ -80,17 +80,23 @@ def download_update(client: GitHubClient, asset: Asset, work_dir: Path,
     raise InstallError(f"A atualização não contém {edition.exe_name()}. Nada foi alterado.")
 
 
+def _bat_path(path: Path) -> str:
+    """Escapa % em caminhos literais inseridos em um arquivo .bat."""
+    return str(path).replace("%", "%%")
+
+
 def build_updater_script(new_dir: Path, app_dir: Path, pid: int) -> str:
     """Script .bat: espera o launcher fechar, faz backup, atualiza e restaura se falhar."""
     new_dir, app_dir = Path(new_dir), Path(app_dir)
-    exe = app_dir / edition.exe_name()
+    src_path, dst_path = _bat_path(new_dir), _bat_path(app_dir)
+    backup_path, exe_path = _bat_path(new_dir.parent / "backup"), _bat_path(app_dir / edition.exe_name())
     return "\r\n".join([
         "@echo off",
         "chcp 65001 >nul",
         "setlocal",
-        f'set "SRC={new_dir}"',
-        f'set "DST={app_dir}"',
-        f'set "BAK={new_dir.parent / "backup"}"',
+        f'set "SRC={src_path}"',
+        f'set "DST={dst_path}"',
+        f'set "BAK={backup_path}"',
         ":wait",
         f'tasklist /FI "PID eq {pid}" 2>nul | find "{pid}" >nul',
         "if not errorlevel 1 (",
@@ -103,7 +109,7 @@ def build_updater_script(new_dir: Path, app_dir: Path, pid: int) -> str:
         "if errorlevel 1 goto backup_failed",
         'xcopy "%SRC%\\*" "%DST%\\" /E /H /K /Y /I /Q >nul',
         "if errorlevel 1 goto restore_backup",
-        f'start "" "{exe}"',
+        f'start "" "{exe_path}"',
         "goto cleanup",
         ":restore_backup",
         'rmdir /S /Q "%DST%"',
