@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-29T18:04:36+00:00",
+  "updated": "2026-11-29T18:11:14+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -4351,6 +4351,20 @@
       "added_at": "2026-11-23T14:17:14",
       "adult": false,
       "cover": "covers/r0y00_xbox2windows.png"
+    },
+    {
+      "repo": "xcl-dev/xcl",
+      "name": "Xbox Series X|S → Windows (xcl)",
+      "platform": "Xbox",
+      "target": "",
+      "description": "Xbox Series compatibility layer for Windows - runs console game code natively, reimplements the console system libraries and recompiles RDNA2 shaders to DXIL",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "adult": false,
+      "added_at": "2026-11-29T18:11:09"
     },
     {
       "repo": "filippgl/xena-psx-decomp",
