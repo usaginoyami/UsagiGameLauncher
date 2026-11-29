@@ -652,6 +652,7 @@ class RepairDestinationSafety(unittest.TestCase):
         class Client:
             def download(_self, url, dest, *args, **kwargs):
                 import shutil
+                Path(dest).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(self.archive, dest)
                 return dest
 
