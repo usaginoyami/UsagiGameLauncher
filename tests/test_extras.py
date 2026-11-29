@@ -229,6 +229,50 @@ class Backup(unittest.TestCase):
         self.assertEqual(backup.restore(evil, target), 1)
         self.assertFalse((self.tmp / "escape.txt").exists())
 
+    def test_restore_rejects_symlinked_zip_source(self):
+        outside = self.tmp / "real-backup.zip"
+        with zipfile.ZipFile(outside, "w") as z:
+            z.writestr("safe.txt", b"good")
+        linked = self.tmp / "linked-backup.zip"
+        try:
+            linked.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        target = self.tmp / "restore-from-link"
+        with self.assertRaises(backup.BackupError):
+            backup.restore(linked, target)
+        self.assertFalse(target.exists())
+
+    def test_restore_rejects_symlinked_target_root(self):
+        outside = self.tmp / "outside-target"
+        outside.mkdir()
+        archive = self.tmp / "target-root.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("owned.txt", b"bad")
+        linked = self.tmp / "linked-target"
+        try:
+            linked.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        with self.assertRaises(backup.BackupError):
+            backup.restore(archive, linked)
+        self.assertFalse((outside / "owned.txt").exists())
+
+    def test_restore_rejects_symlinked_target_ancestor(self):
+        outside = self.tmp / "outside-parent"
+        outside.mkdir()
+        linked = self.tmp / "linked-parent"
+        try:
+            linked.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        archive = self.tmp / "target-ancestor.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("owned.txt", b"bad")
+        with self.assertRaises(backup.BackupError):
+            backup.restore(archive, linked / "restore")
+        self.assertFalse((outside / "restore").exists())
+
     def test_restore_rejects_windows_and_backslash_traversal(self):
         evil = self.tmp / "paths.zip"
         with zipfile.ZipFile(evil, "w") as z:
