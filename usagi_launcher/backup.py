@@ -325,9 +325,12 @@ def _windows_restore_component_safe(part: str) -> bool:
     if any(char in '<>:"\\|?*' for char in part):
         return False
     stem = part.split(".", 1)[0].rstrip(" .").casefold()
-    reserved = {"con", "prn", "aux", "nul"}
+    reserved = {"con", "prn", "aux", "nul", "conin$", "conout$", "clock$"}
     reserved.update(f"com{i}" for i in range(1, 10))
     reserved.update(f"lpt{i}" for i in range(1, 10))
+    # Windows também reconhece algarismos sobrescritos em nomes COM/LPT.
+    reserved.update(f"com{i}" for i in "¹²³")
+    reserved.update(f"lpt{i}" for i in "¹²³")
     return stem not in reserved
 
 
