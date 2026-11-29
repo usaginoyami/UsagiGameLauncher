@@ -1779,17 +1779,34 @@ class MainWindow(QMainWindow):
         row = self.rows.get(self.current or "")
         if not row or not row.rec:
             return
-        old = [v["folder"] for v in row.rec.get("versions", [])
-               if v.get("version") != row.rec.get("version")]
+        versions = row.rec.get("versions", [])
+        if not isinstance(versions, list):
+            QMessageBox.warning(self, "Limpar versões antigas", "O histórico de versões está inválido.")
+            return
+        old = [v.get("folder") for v in versions
+               if isinstance(v, dict) and v.get("version") != row.rec.get("version")]
         if not old:
+            return
+        root = paths.safe_game_root(row.rec.get("root") or "", row.entry.repo)
+        if root is None or any(paths.safe_version_folder(folder, root) is None for folder in old):
+            QMessageBox.warning(
+                self, "Limpar versões antigas",
+                "A limpeza foi cancelada: uma ou mais pastas registradas não são versões válidas "
+                "dentro da pasta exclusiva deste jogo. Nenhum arquivo foi apagado.")
             return
         ans = QMessageBox.question(
             self, "Limpar versões antigas",
-            "Apagar as pastas das versões antigas?\n\n" + "\n".join(old) +
-            "\n\nSaves e configurações guardados dentro delas serão perdidos.",
+            "Apagar as pastas das versões antigas?\\n\\n" + "\\n".join(str(p) for p in old) +
+            "\\n\\nSaves e configurações guardados dentro delas serão perdidos.",
             defaultButton=QMessageBox.StandardButton.No)
         if ans == QMessageBox.StandardButton.Yes:
-            for folder in self.library.drop_old_versions(row.rec["repo"]):
+            removed = self.library.drop_old_versions(row.rec["repo"])
+            validated = [paths.safe_version_folder(folder, root) for folder in removed]
+            if any(folder is None for folder in validated):
+                QMessageBox.warning(self, "Limpar versões antigas",
+                                    "A limpeza foi interrompida porque um caminho mudou durante a operação.")
+                return
+            for folder in validated:
                 shutil.rmtree(folder, ignore_errors=True)
             self.render_detail()
 
@@ -1801,17 +1818,38 @@ class MainWindow(QMainWindow):
         if not folder:
             QMessageBox.warning(self, "Desinstalar", "Não encontrei a pasta registrada deste jogo.")
             return
-        # Registros antigos de instalações manuais guardavam a pasta-pai em "root".
-        # Apagar esse caminho poderia remover outros jogos e arquivos do usuário.
-        target = folder if row.rec.get("version") == "manual" else (row.rec.get("root") or folder)
+        manual = row.rec.get("version") == "manual"
+        if manual:
+            target = paths.safe_manual_folder(folder, self.settings.install_dir())
+            if target is None:
+                QMessageBox.warning(
+                    self, "Desinstalar",
+                    "Esta instalação manual está fora da pasta configurada do launcher ou contém um link. "
+                    "Para evitar apagar arquivos pessoais, o launcher removerá apenas o registro; "
+                    "os arquivos do jogo permanecerão no disco.")
+                delete_files = False
+            else:
+                delete_files = True
+        else:
+            root = paths.safe_game_root(row.rec.get("root") or "", row.entry.repo)
+            current_folder = paths.safe_version_folder(folder, root) if root is not None else None
+            if root is None or current_folder is None:
+                QMessageBox.warning(
+                    self, "Desinstalar",
+                    "Desinstalação cancelada: os caminhos registrados não formam uma instalação válida "
+                    "na pasta exclusiva deste jogo. Nenhum arquivo foi apagado.")
+                return
+            target = root
+            delete_files = True
+        message = (f"Apagar {row.entry.name} do disco?\\n\\n{target}\\n\\n"
+                   "Saves e configurações guardados dentro dessa pasta serão perdidos."
+                   if delete_files else
+                   f"Remover {row.entry.name} da biblioteca?\\n\\nOs arquivos permanecerão em {folder}.")
         ans = QMessageBox.question(
-            self, "Desinstalar",
-            f"Apagar {row.entry.name} do disco?\n\n{target}\n\n"
-            "Saves e configurações guardados dentro dessa pasta serão perdidos.",
-            defaultButton=QMessageBox.StandardButton.No)
+            self, "Desinstalar", message, defaultButton=QMessageBox.StandardButton.No)
         if ans != QMessageBox.StandardButton.Yes:
             return
-        if Path(target).is_dir():
+        if delete_files:
             shutil.rmtree(target, ignore_errors=True)
         self.library.remove(row.entry.repo)
         row.rec = None
