@@ -1797,16 +1797,22 @@ class MainWindow(QMainWindow):
         row = self.rows.get(self.current or "")
         if not row or not row.rec:
             return
-        root = row.rec.get("root") or row.rec.get("folder", "")
+        folder = str(row.rec.get("folder") or "").strip()
+        if not folder:
+            QMessageBox.warning(self, "Desinstalar", "Não encontrei a pasta registrada deste jogo.")
+            return
+        # Registros antigos de instalações manuais guardavam a pasta-pai em "root".
+        # Apagar esse caminho poderia remover outros jogos e arquivos do usuário.
+        target = folder if row.rec.get("version") == "manual" else (row.rec.get("root") or folder)
         ans = QMessageBox.question(
             self, "Desinstalar",
-            f"Apagar {row.entry.name} do disco?\n\n{root}\n\n"
+            f"Apagar {row.entry.name} do disco?\n\n{target}\n\n"
             "Saves e configurações guardados dentro dessa pasta serão perdidos.",
             defaultButton=QMessageBox.StandardButton.No)
         if ans != QMessageBox.StandardButton.Yes:
             return
-        if root and Path(root).is_dir():
-            shutil.rmtree(root, ignore_errors=True)
+        if Path(target).is_dir():
+            shutil.rmtree(target, ignore_errors=True)
         self.library.remove(row.entry.repo)
         row.rec = None
         self.statusBar().showMessage(f"{row.entry.name} removido.")

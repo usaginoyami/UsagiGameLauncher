@@ -573,7 +573,8 @@ class Scanner(unittest.TestCase):
 
     def test_describe(self):
         self.assertEqual(scanner.describe(Path("/g/Zelda/v1.2.0"))[1:], ("v1.2.0", "Zelda"))
-        self.assertEqual(scanner.describe(Path("/g/Zelda64Recompiled"))[1:], ("manual", "Zelda64Recompiled"))
+        manual = Path("/g/Zelda64Recompiled")
+        self.assertEqual(scanner.describe(manual), (manual, "manual", "Zelda64Recompiled"))
         self.assertEqual(scanner.describe(Path("/g/Game/1.0"))[1], "1.0")
 
     def test_name_score(self):
