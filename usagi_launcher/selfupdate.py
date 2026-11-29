@@ -15,7 +15,7 @@ import threading
 from pathlib import Path
 from typing import Callable
 
-from . import __version__, edition, installer
+from . import __version__, backup, edition, installer
 from .errors import InstallError
 from .github_api import Asset, GitHubClient, Release
 
@@ -60,24 +60,31 @@ def download_update(client: GitHubClient, asset: Asset, work_dir: Path,
                     progress: Callable[[str, int, int], None] | None = None,
                     cancel: threading.Event | None = None) -> Path:
     """Baixa e extrai; devolve a pasta que contém o executável novo."""
-    work_dir = Path(work_dir)
-    shutil.rmtree(work_dir, ignore_errors=True)
-    work_dir.mkdir(parents=True, exist_ok=True)
-    archive = work_dir / installer.safe_name(asset.name)
-    client.download(asset.url, archive, (lambda d, t: progress("Baixando", d, t)) if progress else None,
-                    cancel, asset.size)
-    expected = installer.parse_digest(asset.digest)
-    if not re.fullmatch(r"[0-9a-f]{64}", expected):
-        raise InstallError("A atualização não publicou um SHA-256 válido. Download recusado.")
-    if installer.sha256_file(archive, cancel) != expected:
-        raise InstallError("O SHA-256 da atualização não confere. Nada foi alterado.")
-    out = work_dir / "novo"
-    out.mkdir()
-    installer.extract(archive, out, (lambda d, t: progress("Extraindo", d, t)) if progress else None, cancel)
-    archive.unlink(missing_ok=True)
-    for exe in out.rglob(edition.exe_name()):
-        return exe.parent
-    raise InstallError(f"A atualização não contém {edition.exe_name()}. Nada foi alterado.")
+    work_dir = Path(work_dir).absolute()
+    if not backup._safe_backup_dir(work_dir, create=True):
+        raise InstallError("A pasta de trabalho da atualização não é segura ou contém links simbólicos.")
+    # Cada execução recebe uma pasta exclusiva. Nunca apaga backups de rollback ou
+    # arquivos deixados por outra atualização.
+    stage = Path(tempfile.mkdtemp(prefix=".update-", dir=work_dir))
+    try:
+        archive = stage / installer.safe_name(asset.name)
+        client.download(asset.url, archive, (lambda d, t: progress("Baixando", d, t)) if progress else None,
+                        cancel, asset.size)
+        expected = installer.parse_digest(asset.digest)
+        if not re.fullmatch(r"[0-9a-f]{64}", expected):
+            raise InstallError("A atualização não publicou um SHA-256 válido. Download recusado.")
+        if installer.sha256_file(archive, cancel) != expected:
+            raise InstallError("O SHA-256 da atualização não confere. Nada foi alterado.")
+        out = stage / "novo"
+        out.mkdir()
+        installer.extract(archive, out, (lambda d, t: progress("Extraindo", d, t)) if progress else None, cancel)
+        archive.unlink(missing_ok=True)
+        for exe in out.rglob(edition.exe_name()):
+            return exe.parent
+        raise InstallError(f"A atualização não contém {edition.exe_name()}. Nada foi alterado.")
+    except BaseException:
+        shutil.rmtree(stage, ignore_errors=True)
+        raise
 
 
 def _bat_path(path: Path) -> str:
