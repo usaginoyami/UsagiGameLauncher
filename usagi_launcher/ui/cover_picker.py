@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QListVie
                                QListWidgetItem, QPushButton, QVBoxLayout)
 
 from ..covers import Candidate, clean_title
+from .image_utils import read_bounded_image
 from .tasks import TaskRunner
 
 THUMB = QSize(120, 160)
@@ -104,8 +105,9 @@ class CoverPickerDialog(QDialog):
         def show(data) -> None:
             if gen != self._gen or not data:
                 return
-            pm = QPixmap()
-            if pm.loadFromData(data):
+            image = read_bounded_image(data)
+            if image is not None:
+                pm = QPixmap.fromImage(image)
                 item.setIcon(QIcon(pm.scaled(THUMB, Qt.AspectRatioMode.KeepAspectRatio,
                                              Qt.TransformationMode.SmoothTransformation)))
 
