@@ -416,6 +416,17 @@ class Published(unittest.TestCase):
             with self.assertRaises(published.CatalogError):
                 published.parse(bad)
 
+    def test_remote_asset_hints_are_literal_and_bounded(self):
+        doc = {"schema": 1, "games": [
+            {"repo": "a/safe", "asset_hint": "portable"},
+            {"repo": "a/pattern", "asset_hint": "^(a+)+$"},
+            {"repo": "a/too-long", "asset_hint": "x" * 101},
+        ]}
+        by = {entry.key: entry for entry in published.parse(doc)}
+        self.assertEqual(by["a/safe"].asset_hint, "portable")
+        self.assertEqual(by["a/pattern"].asset_hint, "")
+        self.assertEqual(by["a/too-long"].asset_hint, "")
+
     def test_parse_skips_bad_entries_and_dedupes(self):
         doc = {"schema": 1, "games": [
             {"repo": "ok/one", "name": "One"}, {"repo": "OK/One"}, {"repo": "not a repo"},

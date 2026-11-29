@@ -34,6 +34,7 @@ MAX_GAMES = 3000
 _FIELDS = ("repo", "name", "platform", "target", "description", "notes", "asset_hint",
            "homepage", "cover_title", "link", "added_at")
 _SAFE_COVER = re.compile(r"^covers/[A-Za-z0-9._-]{1,80}\.(?:jpg|png|webp|gif)$")
+_REMOTE_ASSET_HINT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,99}$")
 
 
 class CatalogError(Exception):
@@ -151,10 +152,12 @@ def parse(raw: object, base_url: str = CATALOG_URL) -> list[catalog.Entry]:
         if not repo or repo.lower() in seen:
             continue
         seen.add(repo.lower())
-        hint = str(g.get("asset_hint", ""))[:100]
-        try:
-            re.compile(hint)
-        except re.error:
+        # O catálogo remoto não pode fornecer regex arbitrária: padrões com
+        # quantificadores aninhados podem travar a interface (ReDoS). Aqui o
+        # campo é uma dica literal; regex continua disponível no catálogo local.
+        raw_hint = g.get("asset_hint", "")
+        hint = raw_hint.strip() if isinstance(raw_hint, str) else ""
+        if not _REMOTE_ASSET_HINT.fullmatch(hint):
             hint = ""
         e = catalog.Entry(
             repo=repo,
