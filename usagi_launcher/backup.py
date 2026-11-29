@@ -483,7 +483,14 @@ def _restore_archive(backup_zip: Path, target: Path) -> int:
                     continue
                 if dest.exists() and dest.is_dir():
                     continue
-                dest.parent.mkdir(parents=True, exist_ok=True)
+                # Revalida e cria os diretórios um a um. O check inicial acima não
+                # protege contra uma junction/symlink introduzida antes do staging.
+                try:
+                    _ensure_real_directory(dest.parent)
+                except OSError as e:
+                    raise BackupError("A pasta de destino da restauração deixou de ser segura.") from e
+                if not _restore_destination_safe(root, dest):
+                    raise BackupError("A pasta de destino mudou durante a restauração.")
                 # Escreve em arquivo exclusivo no mesmo diretório e publica por replace.
                 # Assim, um link criado no destino após a validação nunca é seguido.
                 fd, tmp_name = tempfile.mkstemp(prefix=".usagi-restore-", suffix=".tmp", dir=dest.parent)
