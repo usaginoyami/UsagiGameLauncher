@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import json
 import shutil
 import time
@@ -816,11 +817,14 @@ class MainWindow(QMainWindow):
             return
         e = row.entry
         self.d_cover.set_entry(e)
+        self.d_title.setTextFormat(Qt.TextFormat.PlainText)
         self.d_title.setText(e.name)
         star_txt = f" · ★ {e.stars:,} no {'GitLab' if e.gitlab else 'GitHub'}".replace(",", ".") if e.stars else ""
         shown = (e.link or "Fora do GitHub") if e.external else (e.repo[3:] if e.gitlab else e.repo)
-        self.d_repo.setText(f"<a style='color:{theme.RED}' href='{e.url}'>{shown}</a>{star_txt}")
+        self.d_repo.setText(f"<a style='color:{theme.RED}' href='{html.escape(e.url, quote=True)}'>{html.escape(shown)}</a>{star_txt}")
+        self.d_desc.setTextFormat(Qt.TextFormat.PlainText)
         self.d_desc.setText(e.description or "Sem descrição.")
+        self.d_note.setTextFormat(Qt.TextFormat.PlainText)
         self.d_note.setText(e.notes)
         self.d_note.setVisible(bool(e.notes))
         if key not in self.fetching and not row.loaded:
@@ -834,11 +838,11 @@ class MainWindow(QMainWindow):
             return
         key, e, rel = row.entry.key, row.entry, row.release
         route = e.platform if not e.target else f"{e.platform} → {', '.join(e.targets)}"
-        chips = [f"<span style='color:{theme.MUTED}'>{route}</span>"]
+        chips = [f"<span style='color:{theme.MUTED}'>{html.escape(route)}</span>"]
         if row.installed:
-            chips.append(f"<span style='color:{theme.GREEN}'>Instalado {row.rec.get('version', '')}</span>")
+            chips.append(f"<span style='color:{theme.GREEN}'>Instalado {html.escape(str(row.rec.get('version', '')))}</span>")
         if row.has_update:
-            chips.append(f"<span style='color:{theme.AMBER}'>Atualização: {rel.tag}</span>")
+            chips.append(f"<span style='color:{theme.AMBER}'>Atualização: {html.escape(rel.tag)}</span>")
         self.d_chips.setText("  ·  ".join(chips))
 
         lines = []
@@ -846,25 +850,25 @@ class MainWindow(QMainWindow):
         if e.external:
             lines.append(f"<span style='color:{theme.MUTED}'>Jogo de fora do GitHub: baixe pela página e depois use "
                          "“Já tenho este jogo instalado…”. Não há atualização automática.</span>"
-                         + (f"<br><a style='color:{theme.RED}' href='{e.link}'>{e.link}</a>" if e.link else ""))
+                         + (f"<br><a style='color:{theme.RED}' href='{html.escape(e.link, quote=True)}'>{html.escape(e.link)}</a>" if e.link else ""))
         elif rel is not None:
             asset = installer.pick_asset(rel.assets, e.asset_hint)
             kind = "pré-release" if rel.prerelease else "estável"
-            lines.append(f"<b>Última release:</b> {rel.tag} ({kind}) · {fmt_date(rel.published_at)}")
+            lines.append(f"<b>Última release:</b> {html.escape(rel.tag)} ({kind}) · {fmt_date(rel.published_at)}")
             if asset:
-                lines.append(f"<b>Pacote Windows:</b> {asset.name} · {fmt_size(asset.size)}")
+                lines.append(f"<b>Pacote Windows:</b> {html.escape(asset.name)} · {fmt_size(asset.size)}")
             else:
                 lines.append(f"<span style='color:{theme.AMBER}'>Nenhum pacote Windows reconhecido. "
                              "Use “Releases ↗” para baixar manualmente.</span>")
         elif row.error:
-            lines.append(f"<span style='color:{theme.AMBER}'>{row.error}</span>")
+            lines.append(f"<span style='color:{theme.AMBER}'>{html.escape(row.error)}</span>")
         elif row.loaded:
             lines.append(f"<span style='color:{theme.MUTED}'>Este repositório ainda não publicou releases.</span>")
         elif key in self.fetching:
             lines.append(f"<span style='color:{theme.MUTED}'>Consultando a release…</span>")
         if row.installed:
             n = len(row.rec.get("versions", []))
-            lines.append(f"<b>Pasta:</b> {row.rec.get('folder', '')}")
+            lines.append(f"<b>Pasta:</b> {html.escape(str(row.rec.get('folder', '')))}")
             if row.rec.get("version") == "manual":
                 lines.append(f"<span style='color:{theme.MUTED}'>Instalado por você: a versão é desconhecida, "
                              "então não há aviso de atualização. “Instalar a última release” baixa numa pasta nova, "
