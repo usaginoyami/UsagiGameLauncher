@@ -34,6 +34,7 @@ class CoverPickerDialog(QDialog):
         top.addWidget(go)
 
         self.status = QLabel("")
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         self.list = QListWidget()
         self.list.setViewMode(QListView.ViewMode.IconMode)

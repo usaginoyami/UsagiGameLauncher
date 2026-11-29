@@ -1,6 +1,8 @@
 """Janelas de edição: plataformas do jogo e busca automática do nome."""
 from __future__ import annotations
 
+import html
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QGridLayout, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
@@ -112,6 +114,7 @@ class NamePickerDialog(QDialog):
         self.list.itemDoubleClicked.connect(lambda _i: self.use())
         self.list.itemSelectionChanged.connect(lambda: self.use_btn.setEnabled(bool(self.list.selectedItems())))
         self.status = QLabel("")
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         self.use_btn = QPushButton("Usar este nome")
         self.use_btn.setObjectName("primary")
@@ -193,7 +196,7 @@ class ScanDialog(QDialog):
             self.table.setItem(i, 0, chk)
             self.checks.append(chk)
             path = QTableWidgetItem(str(f.folder))
-            path.setToolTip(str(f.folder))
+            path.setToolTip(html.escape(str(f.folder)))
             path.setFlags(Qt.ItemFlag.ItemIsEnabled)
             self.table.setItem(i, 1, path)
             ver = QTableWidgetItem(f.version if f.version != "manual" else "desconhecida")
@@ -280,6 +283,7 @@ class ExternalGameDialog(QDialog):
         form.addRow("Descrição", self.desc)
         form.addRow("Capa / print", pic_row)
         self.error = QLabel("")
+        self.error.setTextFormat(Qt.TextFormat.PlainText)
         self.error.setStyleSheet("color: #f2b84b;")
         ok, cancel = QPushButton("Adicionar"), QPushButton("Cancelar")
         ok.setObjectName("primary")
