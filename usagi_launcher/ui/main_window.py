@@ -1113,7 +1113,7 @@ class MainWindow(QMainWindow):
             target = ", ".join(row.entry.targets)
             if QMessageBox.question(
                     self, "Alvo diferente de Windows",
-                    f"“{name}” foi portado para {target}, não para Windows. O pacote pode não rodar neste "
+                    f"“{_html_text(name)}” foi portado para {_html_text(target)}, não para Windows. O pacote pode não rodar neste "
                     "computador.\n\nBaixar mesmo assim?") != QMessageBox.StandardButton.Yes:
                 return
         if not self._confirm_safety(row, rel, asset):
@@ -1256,6 +1256,7 @@ class MainWindow(QMainWindow):
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
         box.setWindowTitle("Confirmar antes de baixar")
+        box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(f"“{row.entry.name}” tem sinais que merecem atenção:")
         box.setInformativeText(
             safety.summary(findings)
@@ -1376,7 +1377,7 @@ class MainWindow(QMainWindow):
             return
         if QMessageBox.question(
                 self, "Reparar instalação",
-                f"Baixar de novo a versão {tag} de “{row.entry.name}” e recolocar os arquivos do jogo?\n\n"
+                f"Baixar de novo a versão {_html_text(tag)} de “{_html_text(row.entry.name)}” e recolocar os arquivos do jogo?\n\n"
                 "Seus saves não são sobrescritos e um backup de saves e configurações é feito antes. "
                 "Arquivos de configuração do pacote podem voltar ao padrão.") != QMessageBox.StandardButton.Yes:
             return
@@ -1468,7 +1469,7 @@ class MainWindow(QMainWindow):
             return
         QMessageBox.information(
             self, "Steam",
-            f"“{row.entry.name}” foi adicionado em {len(changed)} conta(s) da Steam, na biblioteca como jogo "
+            f"“{_html_text(row.entry.name)}” foi adicionado em {len(changed)} conta(s) da Steam, na biblioteca como jogo "
             "fora da Steam. Abra a Steam para vê-lo. Uma cópia do arquivo anterior ficou ao lado dele.\n\n"
             "Abrir pela Steam não conta o tempo de jogo aqui no launcher.")
 
@@ -1999,6 +2000,7 @@ class MainWindow(QMainWindow):
         zips = backup.list_backups(bdir) if bdir.is_dir() else []
         box = QMessageBox(self)
         box.setWindowTitle("Backups")
+        box.setTextFormat(Qt.TextFormat.PlainText)
         if zips:
             box.setText(f"{len(zips)} backup(s) automático(s) de {row.entry.name}. O mais recente: {zips[0].name}")
         else:
@@ -2033,7 +2035,7 @@ class MainWindow(QMainWindow):
             return
         if QMessageBox.question(
                 self, "Restaurar backup",
-                f"Restaurar {zip_path.name} em {row.entry.name}?\n\nOs arquivos do backup substituem os "
+                f"Restaurar {_html_text(zip_path.name)} em {_html_text(row.entry.name)}?\n\nOs arquivos do backup substituem os "
                 "atuais na pasta instalada.") != QMessageBox.StandardButton.Yes:
             return
 
@@ -2078,6 +2080,7 @@ class MainWindow(QMainWindow):
         size = backup.folder_size(folder)
         box = QMessageBox(self)
         box.setWindowTitle("Fazer backup")
+        box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(f"O que guardar de {row.entry.name}?")
         box.setInformativeText(f"Só saves e configs: arquivo pequeno e rápido.\n"
                                f"O jogo inteiro: toda a pasta da versão instalada (cerca de {fmt_size(size)} "
@@ -2361,11 +2364,11 @@ class MainWindow(QMainWindow):
             return
         if row.installed:
             QMessageBox.information(self, "Jogo instalado",
-                                    f"“{row.entry.name}” está instalado. Use “Desinstalar” antes de removê-lo da lista.")
+                                    f"“{_html_text(row.entry.name)}” está instalado. Use “Desinstalar” antes de removê-lo da lista.")
             return
         if QMessageBox.question(
                 self, "Remover da lista",
-                f"Remover “{row.entry.name}” da lista?\n\nNada é apagado do disco. Para trazer de volta, "
+                f"Remover “{_html_text(row.entry.name)}” da lista?\n\nNada é apagado do disco. Para trazer de volta, "
                 "use “Restaurar jogos removidos” nas Configurações.") != QMessageBox.StandardButton.Yes:
             return
         if row.entry.source == "user":
