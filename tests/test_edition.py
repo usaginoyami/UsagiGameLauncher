@@ -443,6 +443,29 @@ class Published(unittest.TestCase):
         self.assertTrue((tmp / "covers" / "ok.png").is_file())
         self.assertFalse((tmp.parent / "escape.png").exists())
 
+    def test_write_folder_rejects_symlinked_covers_directory(self):
+        tmp = Path(tempfile.mkdtemp())
+        dest = tmp / "catalog"
+        dest.mkdir()
+        outside = tmp / "outside"
+        outside.mkdir()
+        sentinel = outside / "ok.png"
+        sentinel.write_bytes(b"keep")
+        (dest / "covers").symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(OSError):
+            published.write_folder(dest, published.build(sample_entries()), {"covers/ok.png": b"overwrite"})
+        self.assertEqual(sentinel.read_bytes(), b"keep")
+
+    def test_write_folder_rejects_symlinked_catalog_destination(self):
+        tmp = Path(tempfile.mkdtemp())
+        outside = tmp / "outside"
+        outside.mkdir()
+        link = tmp / "catalog"
+        link.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(OSError):
+            published.write_folder(link, published.build(sample_entries()), {"covers/ok.png": b"x"})
+        self.assertFalse((outside / "covers").exists())
+
     def test_remote_refresh_cache_and_304(self):
         tmp = Path(tempfile.mkdtemp())
         doc = published.build(sample_entries())
