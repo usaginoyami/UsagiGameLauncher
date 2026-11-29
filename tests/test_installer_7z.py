@@ -83,9 +83,9 @@ class SevenZipExtraction(unittest.TestCase):
         original_extractall = py7zr.SevenZipFile.extractall
         seen_paths = []
 
-        def record_staging(instance, path=None, targets=None):
+        def record_staging(instance, path=None):
             seen_paths.append(Path(path))
-            return original_extractall(instance, path=path, targets=targets)
+            return original_extractall(instance, path=path)
 
         with patch.object(py7zr.SevenZipFile, "extractall", record_staging):
             installer.safe_extract_7z(self.archive, dest)
