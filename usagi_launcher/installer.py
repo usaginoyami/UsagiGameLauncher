@@ -88,6 +88,21 @@ def _inside(base: Path, target: Path) -> bool:
     return target == base or base in target.parents
 
 
+def _windows_component_safe(part: str) -> bool:
+    """Rejeita nomes que o Windows normaliza ou interpreta como dispositivos."""
+    if not part or part.endswith((" ", ".")) or any(ord(char) < 32 for char in part):
+        return False
+    if any(char in '<>:"\\|?*' for char in part):
+        return False
+    stem = part.split(".", 1)[0].rstrip(" .").casefold()
+    reserved = {"con", "prn", "aux", "nul", "conin$", "conout$", "clock$"}
+    reserved.update(f"com{i}" for i in range(1, 10))
+    reserved.update(f"lpt{i}" for i in range(1, 10))
+    reserved.update(f"com{i}" for i in "¹²³")
+    reserved.update(f"lpt{i}" for i in "¹²³")
+    return stem not in reserved
+
+
 def _validated_member_path(dest: Path, raw_name: str, archive_label: str,
                            is_dir_hint: bool | None = None) -> tuple[Path, bool]:
     """Valida um caminho de membro antes de tocar no sistema de arquivos."""
@@ -100,9 +115,11 @@ def _validated_member_path(dest: Path, raw_name: str, archive_label: str,
         raise InstallError(f"Caminho inseguro dentro do {archive_label}: {raw_name}")
     is_dir = name.endswith("/") if is_dir_hint is None else is_dir_hint
     clean = name.rstrip("/")
-    if not clean or any(part in ("", ".", "..") for part in clean.split("/")):
+    components = clean.split("/")
+    if (not clean or any(part in ("", ".", "..") for part in components)
+            or any(not _windows_component_safe(part) for part in components)):
         raise InstallError(f"Caminho inseguro dentro do {archive_label}: {raw_name}")
-    target = dest.joinpath(*clean.split("/"))
+    target = dest.joinpath(*components)
     resolved = target.resolve()
     if not _inside(dest, resolved):
         raise InstallError(f"Caminho inseguro dentro do {archive_label}: {raw_name}")
