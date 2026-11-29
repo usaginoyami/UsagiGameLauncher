@@ -1823,7 +1823,7 @@ class MainWindow(QMainWindow):
             # O launcher não consegue provar que a pasta pertence exclusivamente a este jogo.
             target = folder
             delete_files = False
-            message = (f"Remover {row.entry.name} da biblioteca?\\n\\n"
+            message = (f"Remover {row.entry.name} da biblioteca?\n\n"
                        f"Os arquivos permanecerão em {folder}; apague-os manualmente se desejar.")
         else:
             root = paths.safe_game_root(row.rec.get("root") or "", row.entry.repo, self.settings.install_dir())
@@ -1836,7 +1836,7 @@ class MainWindow(QMainWindow):
                 return
             target = root
             delete_files = True
-            message = (f"Apagar {row.entry.name} do disco?\\n\\n{target}\\n\\n"
+            message = (f"Apagar {row.entry.name} do disco?\n\n{target}\n\n"
                        "Saves e configurações guardados dentro dessa pasta serão perdidos.")
         ans = QMessageBox.question(
             self, "Desinstalar", message, defaultButton=QMessageBox.StandardButton.No)
