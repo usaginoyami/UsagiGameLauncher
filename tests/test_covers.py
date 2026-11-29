@@ -139,6 +139,29 @@ class Finder(unittest.TestCase):
         data, err = covers.CoverFinder(net).find(Entry("a/b", name="Obscuro"))
         self.assertEqual((data, err), (PNG, False))
 
+    def test_readme_redirect_to_private_address_is_rejected(self):
+        net = Net([("README.md", Resp(status=302, headers={
+            "Location": "https://127.0.0.1/private/README.md"}))])
+        self.assertIsNone(covers._readme_text(net, "https://raw.githubusercontent.com/a/b/HEAD/README.md"))
+        self.assertEqual(len(net.calls), 1)
+
+    def test_readme_download_is_bounded(self):
+        net = Net([("README.md", Resp(body=b"x" * (covers.MAX_README_BYTES + 1)))])
+        self.assertIsNone(covers._readme_text(net, "https://raw.githubusercontent.com/a/b/HEAD/README.md"))
+        self.assertEqual(len(net.calls), 1)
+
+    def test_readme_valid_https_redirect_is_followed(self):
+        net = Net([
+            ("raw.githubusercontent.com/a/b/HEAD/README.md", Resp(status=302, headers={
+                "Location": "https://cdn.example.net/readme-final"})),
+            ("cdn.example.net/readme-final", Resp(body=b"![c](art/capa.png)")),
+        ])
+        self.assertEqual(
+            covers._readme_text(net, "https://raw.githubusercontent.com/a/b/HEAD/README.md"),
+            "![c](art/capa.png)",
+        )
+        self.assertEqual(len(net.calls), 2)
+
     def test_steamgriddb_first_and_key_not_leaked(self):
         net = Net([
             ("search/autocomplete", Resp(data={"data": [{"id": 5, "name": "Banjo-Kazooie"}]})),
