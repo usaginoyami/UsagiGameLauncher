@@ -88,6 +88,33 @@ def _inside(base: Path, target: Path) -> bool:
     return target == base or base in target.parents
 
 
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)
+    return bool(is_junction()) if callable(is_junction) else False
+
+
+def _ensure_real_directory(path: Path) -> Path:
+    """Cria/valida a pasta sem atravessar symlinks ou junctions preexistentes."""
+    path = Path(os.path.abspath(path))
+    current = Path(path.anchor)
+    for part in path.parts[1:]:
+        current = current / part
+        if _is_link_or_junction(current):
+            raise InstallError(f"Destino contém link ou junction: {current}")
+        try:
+            current.mkdir()
+        except FileExistsError:
+            pass
+        except OSError:
+            if not current.is_dir() or _is_link_or_junction(current):
+                raise InstallError(f"Destino não é uma pasta segura: {current}")
+        if _is_link_or_junction(current) or not current.is_dir():
+            raise InstallError(f"Destino não é uma pasta segura: {current}")
+    return path
+
+
 def _windows_component_safe(part: str) -> bool:
     """Rejeita nomes que o Windows normaliza ou interpreta como dispositivos."""
     if not part or part.endswith((" ", ".")) or any(ord(char) < 32 for char in part):
@@ -155,8 +182,7 @@ def _check_archive_limits(entries: list[tuple[str, int]], archive_label: str) ->
 
 def safe_extract_zip(archive: Path, dest: Path, progress: Callable[[int, int], None] | None = None,
                      cancel: threading.Event | None = None) -> None:
-    dest = Path(dest).resolve()
-    dest.mkdir(parents=True, exist_ok=True)
+    dest = _ensure_real_directory(Path(dest))
     with zipfile.ZipFile(archive) as zf:
         infos = zf.infolist()
         if len(infos) > MAX_ARCHIVE_ENTRIES:
@@ -199,8 +225,7 @@ def safe_extract_7z(archive: Path, dest: Path, progress: Callable[[int, int], No
         import py7zr  # type: ignore
     except ImportError as e:
         raise InstallError("Este jogo usa .7z. Instale o suporte com: pip install py7zr") from e
-    dest = Path(dest).resolve()
-    dest.mkdir(parents=True, exist_ok=True)
+    dest = _ensure_real_directory(Path(dest))
     try:
         with py7zr.SevenZipFile(archive, max_extract_size=MAX_UNPACKED_BYTES) as z:
             infos = z.list()
@@ -274,7 +299,10 @@ def extract(archive: Path, dest: Path, progress: Callable[[int, int], None] | No
     elif ext == ".7z":
         safe_extract_7z(archive, dest, progress, cancel)
     elif ext == ".exe":
-        shutil.copy2(archive, Path(dest) / archive.name)
+        safe_dest = _ensure_real_directory(Path(dest))
+        target, _ = _validated_member_path(safe_dest, archive.name, "executável", is_dir_hint=False)
+        with open(archive, "rb") as src, open(target, "xb") as out:
+            shutil.copyfileobj(src, out, length=1024 * 1024)
     else:
         raise InstallError(f"Formato não suportado: {ext}")
 
