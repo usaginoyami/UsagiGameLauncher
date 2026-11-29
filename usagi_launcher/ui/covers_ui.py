@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QWidget
 
 from ..covers import CoverStore
 from . import theme
+from .image_utils import read_bounded_image
 from .tasks import TaskRunner
 
 
@@ -60,11 +61,12 @@ class CoverCache(QObject):
             return pm
         path = self.store.cached(key)
         if path is not None:
-            pm = QPixmap(str(path))
-            if not pm.isNull():
+            image = read_bounded_image(str(path))
+            if image is not None:
+                pm = QPixmap.fromImage(image)
                 self._raw[key] = pm
                 return pm
-            self.store.clear(key)  # arquivo corrompido: busca de novo
+            self.store.clear(key)  # arquivo inválido ou grande demais: busca de novo
         if key not in self._busy and self.store.enabled and self.store.needs_fetch(key):
             self._busy.add(key)
             self.runner.run(lambda task, e=entry: self.store.fetch(e),
