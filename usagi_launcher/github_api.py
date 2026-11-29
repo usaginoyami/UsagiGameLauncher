@@ -355,7 +355,15 @@ class GitHubClient:
                     raise NotFoundError("Arquivo da release não encontrado.")
                 if not response.ok:
                     raise GitHubError(f"Download falhou (HTTP {response.status_code}).")
-                total = int(response.headers.get("Content-Length") or expected_size or 0)
+                content_length = response.headers.get("Content-Length")
+                if content_length:
+                    try:
+                        advertised_size = int(content_length)
+                    except (TypeError, ValueError) as e:
+                        raise GitHubError("O servidor informou um tamanho de download inválido.") from e
+                    if expected_size and advertised_size != expected_size:
+                        raise GitHubError("O tamanho informado pelo servidor não corresponde ao tamanho do asset da release.")
+                total = int(content_length or expected_size or 0)
                 if total > MAX_DOWNLOAD_BYTES:
                     raise GitHubError("O download excede o limite seguro de 20 GiB.")
                 done = 0
