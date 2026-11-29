@@ -318,6 +318,19 @@ def _restore_destination_safe(root: Path, dest: Path) -> bool:
     except (OSError, RuntimeError, ValueError):
         return False
 
+def _windows_restore_component_safe(part: str) -> bool:
+    """Rejeita nomes que o Windows normaliza ou interpreta como dispositivos."""
+    if not part or part.endswith((" ", ".")) or any(ord(char) < 32 for char in part):
+        return False
+    if any(char in '<>:"\\|?*' for char in part):
+        return False
+    stem = part.split(".", 1)[0].rstrip(" .").casefold()
+    reserved = {"con", "prn", "aux", "nul"}
+    reserved.update(f"com{i}" for i in range(1, 10))
+    reserved.update(f"lpt{i}" for i in range(1, 10))
+    return stem not in reserved
+
+
 def _restore_archive(backup_zip: Path, target: Path) -> int:
     """Restaura backup sem permitir traversal, links ou consumo ilimitado de disco."""
     target = Path(target)
@@ -341,16 +354,20 @@ def _restore_archive(backup_zip: Path, target: Path) -> int:
                     or any(part in ("", ".", "..") for part in parts[:-1])):
                 continue
             clean = name.rstrip("/")
-            if not clean or any(part in ("", ".", "..") for part in clean.split("/")):
+            clean_parts = clean.split("/")
+            if (not clean or any(part in ("", ".", "..") for part in clean_parts)
+                    or any(not _windows_restore_component_safe(part) for part in clean_parts)):
                 continue
             mode = (info.external_attr >> 16) & 0o170000
             if mode in (0o120000, 0o060000):
                 continue
             if info.is_dir():
                 continue
-            key = clean.casefold()
-            if key in seen:
-                raise BackupError(f"O backup contém caminhos duplicados: {name}")
+            key_parts = [part.casefold() for part in clean_parts]
+            key = "/".join(key_parts)
+            if (key in seen or any("/".join(key_parts[:i]) in seen for i in range(1, len(key_parts)))
+                    or any(existing.startswith(key + "/") for existing in seen)):
+                raise BackupError(f"O backup contém caminhos duplicados ou conflitantes: {name}")
             seen.add(key)
             if info.file_size < 0 or info.file_size > MAX_RESTORE_FILE_BYTES:
                 raise BackupError(f"Arquivo grande demais no backup: {name}")
