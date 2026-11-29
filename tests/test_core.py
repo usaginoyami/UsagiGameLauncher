@@ -541,6 +541,16 @@ class Storage(unittest.TestCase):
         self.assertEqual(again.drop_old_versions("a/b"), ["/g/B/v1"])
         self.assertEqual(len(again.get("a/b")["versions"]), 1)
 
+    def test_drop_only_successfully_deleted_old_versions(self):
+        lib = Library(self.tmp / "partial.json")
+        lib.record_install("a/b", "B", "v1", "/g/B/v1", None, "/g/B")
+        lib.record_install("a/b", "B", "v2", "/g/B/v2", None, "/g/B")
+        lib.record_install("a/b", "B", "v3", "/g/B/v3", None, "/g/B")
+        self.assertEqual(lib.drop_old_versions("a/b", ["/g/B/v1"]), ["/g/B/v1"])
+        rec = Library(self.tmp / "partial.json").get("a/b")
+        self.assertEqual({v["version"] for v in rec["versions"]}, {"v2", "v3"})
+        self.assertEqual(rec["version"], "v3")
+
     def test_corrupt_file_falls_back_to_backup(self):
         lib = Library(self.tmp / "lib.json")
         lib.record_install("a/b", "B", "v1", "/f", None, "/r")
