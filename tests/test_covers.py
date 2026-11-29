@@ -142,7 +142,7 @@ class Finder(unittest.TestCase):
     def test_readme_redirect_to_private_address_is_rejected(self):
         net = Net([("README.md", Resp(status=302, headers={
             "Location": "https://127.0.0.1/private/README.md"}))])
-        self.assertIsNone(covers.find_readme_image(net, "a/b"))
+        self.assertIsNone(covers._readme_text(net, "https://raw.githubusercontent.com/a/b/HEAD/README.md"))
         self.assertEqual(len(net.calls), 1)
 
     def test_readme_download_is_bounded(self):
@@ -152,13 +152,13 @@ class Finder(unittest.TestCase):
 
     def test_readme_valid_https_redirect_is_followed(self):
         net = Net([
-            ("README.md", Resp(status=302, headers={
-                "Location": "https://cdn.example.net/a/b/README.md"})),
-            ("cdn.example.net", Resp(body=b"![c](art/capa.png)")),
+            ("raw.githubusercontent.com/a/b/HEAD/README.md", Resp(status=302, headers={
+                "Location": "https://cdn.example.net/readme-final"})),
+            ("cdn.example.net/readme-final", Resp(body=b"![c](art/capa.png)")),
         ])
         self.assertEqual(
-            covers.find_readme_image(net, "a/b"),
-            "https://raw.githubusercontent.com/a/b/HEAD/art/capa.png",
+            covers._readme_text(net, "https://raw.githubusercontent.com/a/b/HEAD/README.md"),
+            "![c](art/capa.png)",
         )
         self.assertEqual(len(net.calls), 2)
 
