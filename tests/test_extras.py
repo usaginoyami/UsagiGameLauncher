@@ -617,6 +617,50 @@ class SelfUpdate(unittest.TestCase):
         self.assertTrue((out / "UsagiGameLauncher.exe").is_file())
         self.assertTrue((out / "data" / "catalog.json").is_file())
 
+    def test_download_preserves_preexisting_work_dir_contents(self):
+        payload = zip_with("UsagiGameLauncher.exe")
+        digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+        rel = make_release("v2.0.0", payload, digest)
+        work = Path(tempfile.mkdtemp()) / "update"
+        work.mkdir()
+        backup = work / ".update-old" / "backup"
+        backup.mkdir(parents=True)
+        marker = backup / "RESTORE_FAILED.txt"
+        marker.write_text("preservar rollback")
+        out = selfupdate.download_update(FakeClient(rel, payload), rel.assets[0], work)
+        self.assertTrue((out / "UsagiGameLauncher.exe").is_file())
+        self.assertEqual(marker.read_text(), "preservar rollback")
+        self.assertTrue((work / ".update-old" / "backup").is_dir())
+
+    def test_download_uses_distinct_staging_directories(self):
+        payload = zip_with("UsagiGameLauncher.exe")
+        digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+        rel = make_release("v2.0.0", payload, digest)
+        work = Path(tempfile.mkdtemp()) / "update"
+        first = selfupdate.download_update(FakeClient(rel, payload), rel.assets[0], work)
+        first_stage = first.parent
+        marker = first_stage / "backup" / "RESTORE_FAILED.txt"
+        marker.parent.mkdir()
+        marker.write_text("preservar")
+        second = selfupdate.download_update(FakeClient(rel, payload), rel.assets[0], work)
+        self.assertNotEqual(first.parent, second.parent)
+        self.assertEqual(marker.read_text(), "preservar")
+
+    def test_download_rejects_symlinked_work_directory(self):
+        outside = Path(tempfile.mkdtemp())
+        parent = Path(tempfile.mkdtemp())
+        linked = parent / "update"
+        try:
+            linked.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        payload = zip_with("UsagiGameLauncher.exe")
+        digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+        rel = make_release("v2.0.0", payload, digest)
+        with self.assertRaises(InstallError):
+            selfupdate.download_update(FakeClient(rel, payload), rel.assets[0], linked)
+        self.assertEqual(list(outside.iterdir()), [])
+
     def test_bad_digest_changes_nothing(self):
         payload = zip_with("UsagiGameLauncher.exe")
         rel = make_release("v2.0.0", payload, "sha256:" + "0" * 64)
