@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from usagi_launcher.shortcuts import ShortcutError, add_to_steam, dump_vdf
+from usagi_launcher.shortcuts import ShortcutError, add_to_steam, dump_vdf, parse_vdf
 
 
 class SteamShortcutFileSafety(unittest.TestCase):
@@ -35,8 +35,7 @@ class SteamShortcutFileSafety(unittest.TestCase):
         changed = self.add()
         self.assertEqual(changed, [target])
         self.assertTrue(list(self.config.glob("shortcuts.vdf.usagi-*.bak")))
-        self.assertEqual(len(__import__("usagi_launcher.shortcuts", fromlist=["parse_vdf"]).parse_vdf(
-            target.read_bytes())["shortcuts"]), 1)
+        self.assertEqual(len(parse_vdf(target.read_bytes())["shortcuts"]), 1)
 
     def test_userdata_symlink_is_rejected(self):
         outside = self.root / "outside"
@@ -51,10 +50,9 @@ class SteamShortcutFileSafety(unittest.TestCase):
     def test_symlinked_user_account_is_not_followed(self):
         outside = self.root / "outside-user"
         (outside / "config").mkdir(parents=True)
-        link = self.userdata / "987654"
-        self.symlink(link, outside, directory=True)
+        self.config.rmdir()
         self.user.rmdir()
-        self.userdata.joinpath("123456").rmdir()
+        self.symlink(self.user, outside, directory=True)
         with self.assertRaises(ShortcutError):
             self.add()
         self.assertFalse((outside / "config" / "shortcuts.vdf").exists())
