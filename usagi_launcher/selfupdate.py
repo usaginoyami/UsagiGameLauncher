@@ -139,11 +139,26 @@ def build_updater_script(new_dir: Path, app_dir: Path, pid: int) -> str:
 
 
 def start_updater(new_dir: Path, work_dir: Path) -> None:
-    """Grava e dispara o .bat (só Windows). O chamador deve fechar o launcher logo depois."""
+    """Grava e dispara um .bat exclusivo (só Windows). O chamador deve fechar o launcher."""
     import subprocess
 
+    work_dir = Path(work_dir).absolute()
+    if not backup._safe_backup_dir(work_dir):
+        raise InstallError("A pasta de trabalho da atualização não é segura ou contém links.")
+
     app_dir = Path(sys.executable).resolve().parent
-    bat = Path(work_dir) / "aplicar_atualizacao.bat"
-    bat.write_text(build_updater_script(new_dir, app_dir, os.getpid()), encoding="utf-8")
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-    subprocess.Popen(["cmd.exe", "/c", str(bat)], creationflags=flags, close_fds=True)
+    # mkstemp cria o arquivo de forma exclusiva: não segue links nem sobrescreve
+    # um script deixado por outra execução ou colocado previamente no diretório.
+    fd, bat_name = tempfile.mkstemp(prefix=".aplicar-atualizacao-", suffix=".bat", dir=work_dir)
+    bat = Path(bat_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as script:
+            script.write(build_updater_script(new_dir, app_dir, os.getpid()))
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+        subprocess.Popen(["cmd.exe", "/c", str(bat)], creationflags=flags, close_fds=True)
+    except BaseException:
+        try:
+            bat.unlink()
+        except OSError:
+            pass
+        raise
