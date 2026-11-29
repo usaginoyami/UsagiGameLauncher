@@ -1824,14 +1824,27 @@ class MainWindow(QMainWindow):
             "\n\nSaves e configurações guardados dentro delas serão perdidos.",
             defaultButton=QMessageBox.StandardButton.No)
         if ans == QMessageBox.StandardButton.Yes:
-            removed = self.library.drop_old_versions(row.rec["repo"])
-            validated = [paths.safe_version_folder(folder, root) for folder in removed]
-            if any(folder is None for folder in validated):
-                QMessageBox.warning(self, "Limpar versões antigas",
-                                    "A limpeza foi interrompida porque um caminho mudou durante a operação.")
-                return
-            for folder in validated:
-                shutil.rmtree(folder, ignore_errors=True)
+            removed: list[str] = []
+            failed: list[str] = []
+            for original in old:
+                folder = paths.safe_version_folder(original, root)
+                if folder is None:
+                    failed.append(str(original))
+                    continue
+                try:
+                    shutil.rmtree(folder)
+                except OSError:
+                    # Mantém a versão no histórico quando a exclusão falha ou é parcial.
+                    failed.append(str(original))
+                else:
+                    removed.append(str(original))
+            if removed:
+                self.library.drop_old_versions(row.rec["repo"], removed)
+            if failed:
+                QMessageBox.warning(
+                    self, "Limpar versões antigas",
+                    "Algumas pastas não puderam ser removidas e foram mantidas no histórico:\n\n"
+                    + "\n".join(_html_text(p) for p in failed))
             self.render_detail()
 
     def uninstall(self) -> None:
@@ -1868,7 +1881,23 @@ class MainWindow(QMainWindow):
         if ans != QMessageBox.StandardButton.Yes:
             return
         if delete_files:
-            shutil.rmtree(target, ignore_errors=True)
+            # O usuário pode ter alterado o caminho enquanto a confirmação estava aberta.
+            root = paths.safe_game_root(row.rec.get("root") or "", row.entry.repo, self.settings.install_dir())
+            current_folder = paths.safe_version_folder(folder, root) if root is not None else None
+            if root is None or current_folder is None or root != target:
+                QMessageBox.warning(
+                    self, "Desinstalar",
+                    "Desinstalação cancelada: os caminhos mudaram durante a confirmação. "
+                    "Nenhum arquivo foi apagado.")
+                return
+            try:
+                shutil.rmtree(root)
+            except OSError as e:
+                QMessageBox.warning(
+                    self, "Desinstalar",
+                    "Não foi possível concluir a exclusão. O jogo foi mantido na biblioteca para "
+                    "permitir nova tentativa.\n\n" + _html_text(e))
+                return
         self.library.remove(row.entry.repo)
         row.rec = None
         self.statusBar().showMessage(f"{row.entry.name} removido.")
