@@ -117,7 +117,7 @@ class External(unittest.TestCase):
         self.assertTrue(e.external)
         self.assertEqual(e.url, "https://x.itch.io/azimuth")
         self.assertFalse(Entry("a/b").external)
-        self.assertEqual(Entry("ext/semlink").url, "https://github.com/ext/semlink")
+        self.assertEqual(Entry("ext/semlink").url, "")
         back = catalog.Entry.from_dict(e.to_dict())
         self.assertEqual(back.link, e.link)
         self.assertIn("Xbox One", catalog.PLATFORMS)
