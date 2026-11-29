@@ -67,16 +67,20 @@ def _reject_export_link(path: Path) -> None:
     """Impede que a exportação atravesse symlinks ou junctions no destino."""
     import stat
 
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return
-    attrs = getattr(info, "st_file_attributes", 0)
-    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-    if stat.S_ISLNK(info.st_mode) or attrs & reparse:
-        raise OSError(f"Destino de exportação contém link ou junction: {path}")
-    if not stat.S_ISDIR(info.st_mode):
-        raise OSError(f"Destino de exportação não é uma pasta: {path}")
+    path = Path(path)
+    # Verifica toda a cadeia antes de mkdir(parents=True): validar apenas a
+    # pasta final deixa passar um ancestral que redireciona a exportação.
+    for current in reversed((path, *path.parents)):
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            continue
+        attrs = getattr(info, "st_file_attributes", 0)
+        reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+        if stat.S_ISLNK(info.st_mode) or attrs & reparse:
+            raise OSError(f"Destino de exportação contém link ou junction: {current}")
+        if not stat.S_ISDIR(info.st_mode):
+            raise OSError(f"Destino de exportação não é uma pasta: {current}")
 
 
 def write_folder(dest: Path, data: dict, cover_bytes: dict[str, bytes]) -> Path:
