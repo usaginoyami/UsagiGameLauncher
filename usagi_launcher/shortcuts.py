@@ -223,21 +223,47 @@ def parse_vdf(data: bytes) -> dict:
 
 
 def dump_vdf(d: dict) -> bytes:
+    """Serializa VDF sem permitir estruturas ou strings que gerem arquivo inválido."""
     out = bytearray()
+    entry_count = 0
 
-    def block(m: dict) -> None:
+    def append(blob: bytes) -> None:
+        if len(out) + len(blob) > MAX_SHORTCUTS_BYTES:
+            raise ShortcutError("O arquivo de atalhos da Steam excede o limite seguro de 16 MiB.")
+        out.extend(blob)
+
+    def cstr(value: str) -> None:
+        if not isinstance(value, str) or "\x00" in value:
+            raise ShortcutError("Não é possível gravar texto inválido no arquivo de atalhos da Steam.")
+        try:
+            encoded = value.encode("utf-8")
+        except UnicodeEncodeError as e:
+            raise ShortcutError("Não é possível codificar texto do arquivo de atalhos da Steam.") from e
+        append(encoded + b"\x00")
+
+    def block(m: dict, depth: int = 0) -> None:
+        nonlocal entry_count
+        if depth > MAX_VDF_DEPTH:
+            raise ShortcutError("O arquivo de atalhos da Steam tem blocos aninhados demais.")
+        if not isinstance(m, dict):
+            raise ShortcutError("A estrutura do arquivo de atalhos da Steam é inválida.")
         for key, val in m.items():
+            entry_count += 1
+            if entry_count > MAX_VDF_ENTRIES:
+                raise ShortcutError("O arquivo de atalhos da Steam contém entradas demais.")
             if isinstance(val, dict):
-                out.append(0)
-                out.extend(key.encode("utf-8") + b"\x00")
-                block(val)
+                append(b"\x00")
+                cstr(key)
+                block(val, depth + 1)
             elif isinstance(val, int):
-                out.append(2)
-                out.extend(key.encode("utf-8") + b"\x00" + struct.pack("<I", val & 0xFFFFFFFF))
+                append(b"\x02")
+                cstr(key)
+                append(struct.pack("<I", val & 0xFFFFFFFF))
             else:
-                out.append(1)
-                out.extend(key.encode("utf-8") + b"\x00" + str(val).encode("utf-8") + b"\x00")
-        out.append(8)
+                append(b"\x01")
+                cstr(key)
+                cstr(str(val))
+        append(b"\x08")
 
     block(d)
     return bytes(out)
@@ -252,7 +278,9 @@ def add_to_vdf(data: bytes | None, name: str, exe: str, start_dir: str, args: st
     parsed = parse_vdf(data) if data else {}
     key = next((k for k in parsed if k.lower() == "shortcuts"), "shortcuts")
     shortcuts = parsed.get(key)
-    if not isinstance(shortcuts, dict):
+    if shortcuts is not None and not isinstance(shortcuts, dict):
+        raise ShortcutError("A seção de atalhos do arquivo da Steam tem formato inválido.")
+    if shortcuts is None:
         shortcuts = {}
     quoted = f'"{exe}"'
     for item in shortcuts.values():
