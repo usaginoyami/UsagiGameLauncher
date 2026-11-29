@@ -714,7 +714,7 @@ class SelfUpdate(unittest.TestCase):
         self.assertNotEqual(scripts[0], scripts[1])
         self.assertEqual(legacy.read_text(encoding="utf-8"), "preservar")
         self.assertEqual(popen.call_count, 2)
-        self.assertEqual(popen.call_args_list[0].args[0][2], str(scripts[1]))
+        launched = {call.args[0][2] for call in popen.call_args_list}\n        self.assertEqual(launched, {str(path) for path in scripts})
 
     def test_start_updater_removes_script_if_launch_fails(self):
         root = Path(tempfile.mkdtemp())
