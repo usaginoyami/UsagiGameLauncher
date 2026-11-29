@@ -691,3 +691,21 @@ class BackupRestoreArchiveErrors(unittest.TestCase):
         with mock.patch.object(backup.zipfile.ZipFile, "open", side_effect=EOFError("truncated stream")):
             with self.assertRaises(backup.BackupError):
                 backup.restore(self.archive, self.target)
+
+
+class BackupRestoreDestinationRevalidation(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.archive = self.tmp / "backup.zip"
+        with zipfile.ZipFile(self.archive, "w") as z:
+            z.writestr("saves/save.dat", b"save-data")
+        self.target = self.tmp / "restored"
+
+    def test_changed_destination_is_rejected_before_replace_and_temp_is_removed(self):
+        with mock.patch.object(backup, "_restore_destination_safe", side_effect=[True, False]):
+            with mock.patch.object(backup.os, "replace") as replace:
+                with self.assertRaises(backup.BackupError):
+                    backup.restore(self.archive, self.target)
+        replace.assert_not_called()
+        self.assertEqual(list(self.target.rglob(".usagi-restore-*.tmp")), [])
+        self.assertFalse((self.target / "saves" / "save.dat").exists())
