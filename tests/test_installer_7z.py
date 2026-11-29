@@ -77,6 +77,70 @@ class SevenZipExtraction(unittest.TestCase):
             installer.safe_extract_7z(self.archive, self.tmp / "cancelled", cancel=event)
         self.assertFalse((self.tmp / "cancelled" / "game.bin").exists())
 
+    def test_extracts_through_staging_before_copying_to_destination(self):
+        self._archive_with("data/game.bin")
+        dest = self.tmp / "staged-out"
+        original_extractall = py7zr.SevenZipFile.extractall
+        seen_paths = []
+
+        def record_staging(instance, path=None):
+            seen_paths.append(Path(path))
+            return original_extractall(instance, path=path)
+
+        with patch.object(py7zr.SevenZipFile, "extractall", record_staging):
+            installer.safe_extract_7z(self.archive, dest)
+        self.assertEqual((dest / "data" / "game.bin").read_bytes(), self.source.read_bytes())
+        self.assertEqual(len(seen_paths), 1)
+        self.assertNotEqual(seen_paths[0], dest)
+
+    def test_rejects_symlink_created_in_staging_before_copy(self):
+        outside = self.tmp / "outside.bin"
+        outside.write_bytes(b"keep")
+        dest = self.tmp / "staging-link-out"
+
+        class FakeArchive:
+            def __init__(self, *args, **kwargs):
+                pass
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def list(self):
+                return [types.SimpleNamespace(filename="game.bin", is_directory=False,
+                                               is_file=True, is_symlink=False,
+                                               is_junction=False, uncompressed=4)]
+            def extractall(self, path):
+                (Path(path) / "game.bin").symlink_to(outside)
+
+        fake = types.SimpleNamespace(SevenZipFile=FakeArchive)
+        with patch.dict("sys.modules", {"py7zr": fake}):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_7z(self.archive, dest)
+        self.assertEqual(outside.read_bytes(), b"keep")
+        self.assertFalse((dest / "game.bin").exists())
+
+    def test_revalidates_destination_parent_before_copy(self):
+        self._archive_with("nested/game.bin")
+        dest = self.tmp / "race-out"
+        dest.mkdir()
+        outside = self.tmp / "race-outside"
+        outside.mkdir()
+        original = installer._ensure_real_directory
+        swapped = False
+
+        def swap_before_validation(path):
+            nonlocal swapped
+            path = Path(path)
+            if path == dest / "nested" and not swapped:
+                swapped = True
+                path.symlink_to(outside, target_is_directory=True)
+            return original(path)
+
+        with patch.object(installer, "_ensure_real_directory", side_effect=swap_before_validation):
+            with self.assertRaises(InstallError):
+                installer.safe_extract_7z(self.archive, dest)
+        self.assertFalse((outside / "game.bin").exists())
+
     def test_rejects_special_members(self):
         class FakeArchive:
             def __init__(self, *args, **kwargs):
