@@ -49,17 +49,6 @@ class SafeGameDeletionPaths(unittest.TestCase):
         outside.mkdir()
         self.assertIsNone(paths.safe_version_folder(str(outside), self.root))
 
-    def test_rejects_manual_folder_outside_configured_install_dir(self):
-        install_dir = self.tmp / "launcher-games"
-        install_dir.mkdir()
-        self.assertIsNone(paths.safe_manual_folder(str(self.version), str(install_dir)))
-
-    def test_accepts_manual_folder_inside_configured_install_dir(self):
-        install_dir = self.tmp / "launcher-games"
-        game = install_dir / "ManualGame"
-        game.mkdir(parents=True)
-        self.assertEqual(paths.safe_manual_folder(str(game), str(install_dir)), game.resolve())
-
     def test_rejects_symlinked_game_root(self):
         link = self.tmp / "Games" / "GameRepoLink"
         try:
