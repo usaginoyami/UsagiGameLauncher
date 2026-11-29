@@ -10,7 +10,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QTextDocument
 from PySide6.QtWidgets import QApplication
 
-from usagi_launcher.ui.main_window import SafeReleaseNotes, _html_text
+from usagi_launcher.ui.main_window import SafeReleaseNotes, _banner_update_label, _html_text
 
 
 class HtmlTextSafetyTests(unittest.TestCase):
@@ -29,6 +29,13 @@ class HtmlTextSafetyTests(unittest.TestCase):
         self.assertEqual(
             _html_text(description),
             '&lt;img src=&quot;file:///etc/passwd&quot;&gt;&lt;b&gt;untrusted&lt;/b&gt;',
+        )
+
+    def test_update_banner_escapes_untrusted_game_metadata(self):
+        label = _banner_update_label('<img src="file:///etc/passwd">', '<b>old</b>', '<script>new</script>')
+        self.assertEqual(
+            label,
+            '<b>&lt;img src=&quot;file:///etc/passwd&quot;&gt;</b> (&lt;b&gt;old&lt;/b&gt; → &lt;script&gt;new&lt;/script&gt;)',
         )
 
 

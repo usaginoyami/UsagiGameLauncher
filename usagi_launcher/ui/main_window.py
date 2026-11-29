@@ -59,6 +59,11 @@ def _html_text(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
+def _banner_update_label(name: object, version: object, tag: object) -> str:
+    """Monta rótulo rich-text com todos os campos externos escapados."""
+    return f"<b>{_html_text(name)}</b> ({_html_text(version)} → {_html_text(tag)})"
+
+
 class SafeReleaseNotes(QTextBrowser):
     """Exibe Markdown de releases sem HTML embutido nem imagens externas/locais."""
 
@@ -2281,8 +2286,9 @@ class MainWindow(QMainWindow):
             seen[r.entry.key] = r.release.tag
         self.settings.set("notified_updates", seen)
         self.settings.save()
-        names = ", ".join(f"<b>{r.entry.name}</b> ({r.rec.get('version', '?')} → {r.release.tag})"
-                          for r in fresh[:3])
+        names = ", ".join(_banner_update_label(
+            r.entry.name, r.rec.get("version", "?"), r.release.tag
+        ) for r in fresh[:3])
         more = f" e mais {len(fresh) - 3}" if len(fresh) > 3 else ""
         self.banner_text.setText(f"🔔 {len(ups)} jogo(s) com atualização: {names}{more}")
         self.banner.show()
