@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import re
 import time
 from dataclasses import asdict, dataclass, field, fields
@@ -20,6 +21,35 @@ DEFAULT_TARGET = "Windows"
 TARGETS = ["Windows", "Linux", "macOS", "Android", "Switch", "Portátil ARM64", "Navegador"]
 MAX_TARGETS = 8
 _WINDOWS_ALIASES = ("windows", "pc", "windows/linux")
+
+
+def safe_external_url(value: object) -> str:
+    """Aceita links HTTPS públicos em formato seguro para abertura no navegador."""
+    if not isinstance(value, str) or not value or len(value) > 300:
+        return ""
+    if any(ord(char) <= 32 or ord(char) == 127 for char in value) or "\\" in value:
+        return ""
+    try:
+        parsed = urlsplit(value)
+        host = (parsed.hostname or "").rstrip(".").lower()
+        port = parsed.port
+    except ValueError:
+        return ""
+    if (parsed.scheme.lower() != "https" or not host or not parsed.netloc
+            or parsed.username is not None or parsed.password is not None
+            or port not in (None, 443) or "." not in host):
+        return ""
+    if host == "localhost" or host.endswith(
+        (".localhost", ".local", ".internal", ".lan", ".home", ".test", ".example", ".invalid")
+    ):
+        return ""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and (not address.is_global or address.is_multicast):
+        return ""
+    return value
 
 
 def split_targets(value: object) -> list[str]:
@@ -127,8 +157,8 @@ class Entry:
 
     @property
     def url(self) -> str:
-        if self.external and self.link:
-            return self.link
+        if self.external:
+            return safe_external_url(self.link)
         if self.gitlab:
             return gitlab_api.web_url(self.repo)
         return f"https://github.com/{self.repo}"
