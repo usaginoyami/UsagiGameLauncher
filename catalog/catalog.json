@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-29T18:33:20+00:00",
+  "updated": "2026-11-29T18:40:54+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -4728,6 +4728,21 @@
       "link": "",
       "adult": false,
       "cover": "covers/valentderah_totk-pc-recomp.jpg"
+    },
+    {
+      "repo": "zeldaret/tww",
+      "name": "Zelda: The Wind Waker (Decomp)",
+      "platform": "Outros",
+      "target": "",
+      "description": "Decompilation of The Legend of Zelda: The Wind Waker",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "adult": false,
+      "cover": "covers/zeldaret_tww.jpg",
+      "added_at": "2026-11-29T18:40:47"
     },
     {
       "repo": "daniel-madrid-07/weeping-of-the-empire",
