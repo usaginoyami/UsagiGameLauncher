@@ -453,6 +453,41 @@ class ManualBackup(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), b"KEEP")
         self.assertTrue(planted.is_symlink())
 
+    def test_manual_backup_rejects_destination_symlink_without_overwriting_target(self):
+        outside = self.tmp / "outside.zip"
+        outside.write_bytes(b"KEEP")
+        dest = self.tmp / "chosen.zip"
+        try:
+            dest.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        with self.assertRaises(backup.BackupError):
+            backup.make_manual_backup(self.game, dest, full=True)
+        self.assertEqual(outside.read_bytes(), b"KEEP")
+        self.assertTrue(dest.is_symlink())
+
+    def test_manual_backup_rejects_symlinked_destination_parent(self):
+        outside = self.tmp / "outside-dir"
+        outside.mkdir()
+        link = self.tmp / "linked-output"
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        with self.assertRaises(backup.BackupError):
+            backup.make_manual_backup(self.game, link / "backup.zip", full=True)
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_manual_backup_rejects_existing_non_regular_destination(self):
+        dest = self.tmp / "special.zip"
+        try:
+            os.mkfifo(dest)
+        except (AttributeError, OSError, NotImplementedError):
+            self.skipTest("sem suporte a FIFO")
+        with self.assertRaises(backup.BackupError):
+            backup.make_manual_backup(self.game, dest, full=True)
+        self.assertTrue(dest.exists())
+
     def test_saves_only_backup(self):
         dest, n = backup.make_manual_backup(self.game, self.tmp / "s.zip", full=False)
         self.assertEqual(set(zipfile.ZipFile(dest).namelist()), {"saves/s1.sav", "config.toml"})
