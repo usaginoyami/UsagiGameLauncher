@@ -32,12 +32,17 @@ class SafeGameDeletionPaths(unittest.TestCase):
         self.version.mkdir(parents=True)
 
     def test_accepts_exclusive_repo_root_and_direct_version(self):
-        root = paths.safe_game_root(str(self.root), "owner/GameRepo")
+        root = paths.safe_game_root(str(self.root), "owner/GameRepo", str(self.tmp / "Games"))
         self.assertEqual(root, self.root.resolve())
         self.assertEqual(paths.safe_version_folder(str(self.version), root), self.version.resolve())
 
     def test_rejects_root_with_wrong_repo_name(self):
-        self.assertIsNone(paths.safe_game_root(str(self.root), "owner/OtherGame"))
+        self.assertIsNone(paths.safe_game_root(str(self.root), "owner/OtherGame", str(self.tmp / "Games")))
+
+    def test_rejects_game_root_outside_configured_install_dir(self):
+        other_base = self.tmp / "Elsewhere"
+        other_base.mkdir()
+        self.assertIsNone(paths.safe_game_root(str(self.root), "owner/GameRepo", str(other_base)))
 
     def test_rejects_version_outside_game_root(self):
         outside = self.tmp / "outside"
@@ -61,7 +66,7 @@ class SafeGameDeletionPaths(unittest.TestCase):
             link.symlink_to(self.root, target_is_directory=True)
         except (OSError, NotImplementedError):
             self.skipTest("sem suporte a symlink")
-        self.assertIsNone(paths.safe_game_root(str(link), "owner/GameRepoLink"))
+        self.assertIsNone(paths.safe_game_root(str(link), "owner/GameRepoLink", str(self.tmp / "Games")))
 
 
 class AssetPicking(unittest.TestCase):
