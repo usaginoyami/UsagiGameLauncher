@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 from pathlib import Path
 
@@ -222,13 +223,17 @@ class GitLab(unittest.TestCase):
         c = GitHubClient("ghp_SEGREDO")
         tmp = Path(tempfile.mkdtemp())
         c.session.get = lambda url, **kw: (_ for _ in ()).throw(RuntimeError(kw["headers"]))
-        for url, with_token in (("https://gitlab.com/x.zip", False), ("https://evil.example/x.zip", False),
-                                ("https://github.com/o/r/releases/download/v1/x.zip", True),
-                                ("https://objects.githubusercontent.com/x", True)):
-            with self.assertRaises(RuntimeError) as cm:
-                c.download(url, tmp / "f.zip")
-            headers = cm.exception.args[0]
-            self.assertEqual("Authorization" in headers, not with_token, url)
+        with mock.patch(
+            "usagi_launcher.github_api.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 443))],
+        ):
+            for url, with_token in (("https://gitlab.com/x.zip", False), ("https://evil.example/x.zip", False),
+                                    ("https://github.com/o/r/releases/download/v1/x.zip", True),
+                                    ("https://objects.githubusercontent.com/x", True)):
+                with self.assertRaises(RuntimeError) as cm:
+                    c.download(url, tmp / "f.zip")
+                headers = cm.exception.args[0]
+                self.assertEqual("Authorization" in headers, not with_token, url)
 
     def test_download_rejects_declared_oversize_before_network(self):
         from usagi_launcher.github_api import GitHubClient, MAX_DOWNLOAD_BYTES
