@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -592,9 +593,21 @@ class CoverStore:
     def _write(self, key: str, data: bytes) -> Path:
         dest = self._img(key)
         self._remove(self._base(key).with_suffix(".custom"))
-        tmp = dest.with_suffix(".tmp")
-        tmp.write_bytes(data)
-        os.replace(tmp, dest)
+        # mkstemp cria um nome imprevisível e exclusivo; não grava em um .tmp
+        # previsível que possa ter sido preparado como symlink/junction.
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=self.folder)
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp, dest)
+        finally:
+            try:
+                tmp.unlink()
+            except FileNotFoundError:
+                pass
         self._remove(self._none(key))
         return dest
 
