@@ -477,6 +477,20 @@ class Published(unittest.TestCase):
             published.write_folder(link, published.build(sample_entries()), {"covers/ok.png": b"x"})
         self.assertFalse((outside / "covers").exists())
 
+    def test_write_folder_rejects_symlinked_ancestor_before_creating_destination(self):
+        tmp = Path(tempfile.mkdtemp())
+        outside = tmp / "outside"
+        outside.mkdir()
+        linked_parent = tmp / "linked-parent"
+        try:
+            linked_parent.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        dest = linked_parent / "catalog"
+        with self.assertRaises(OSError):
+            published.write_folder(dest, published.build(sample_entries()), {"covers/ok.png": b"x"})
+        self.assertFalse((outside / "catalog").exists())
+
     def test_remote_refresh_cache_and_304(self):
         tmp = Path(tempfile.mkdtemp())
         doc = published.build(sample_entries())
