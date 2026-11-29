@@ -826,7 +826,7 @@ class MainWindow(QMainWindow):
         self.d_title.setText(e.name)
         star_txt = f" · ★ {e.stars:,} no {'GitLab' if e.gitlab else 'GitHub'}".replace(",", ".") if e.stars else ""
         shown = (e.link or "Fora do GitHub") if e.external else (e.repo[3:] if e.gitlab else e.repo)
-        self.d_repo.setText(f"<a style='color:{theme.RED}' href='{_html_text(e.url, quote=True)}'>{_html_text(shown)}</a>{star_txt}")
+        self.d_repo.setText(f"<a style='color:{theme.RED}' href='{_html_text(e.url)}'>{_html_text(shown)}</a>{star_txt}")
         self.d_desc.setTextFormat(Qt.TextFormat.PlainText)
         self.d_desc.setText(e.description or "Sem descrição.")
         self.d_note.setTextFormat(Qt.TextFormat.PlainText)
@@ -855,7 +855,7 @@ class MainWindow(QMainWindow):
         if e.external:
             lines.append(f"<span style='color:{theme.MUTED}'>Jogo de fora do GitHub: baixe pela página e depois use "
                          "“Já tenho este jogo instalado…”. Não há atualização automática.</span>"
-                         + (f"<br><a style='color:{theme.RED}' href='{_html_text(e.link, quote=True)}'>{_html_text(e.link)}</a>" if e.link else ""))
+                         + (f"<br><a style='color:{theme.RED}' href='{_html_text(e.link)}'>{_html_text(e.link)}</a>" if e.link else ""))
         elif rel is not None:
             asset = installer.pick_asset(rel.assets, e.asset_hint)
             kind = "pré-release" if rel.prerelease else "estável"
