@@ -43,6 +43,7 @@ WIKI_PLATFORM = {"N64": "Nintendo 64", "PS1": "PlayStation", "PS2": "PlayStation
                  "Switch": "Nintendo Switch", "Dreamcast": "Dreamcast", "SNES": "Super Nintendo",
                  "NES": "Nintendo Entertainment System", "GBA": "Game Boy Advance"}
 MAX_BYTES = 8 * 1024 * 1024
+MAX_README_BYTES = 512 * 1024
 RETRY_AFTER = 7 * 24 * 3600  # depois de uma busca sem resultado, espera 7 dias
 MIN_SIMILARITY = 0.6
 MIN_MATCH = 0.8  # busca estrita: capa errada é pior que capa nenhuma
@@ -298,6 +299,45 @@ def readme_image_url(readme: str, repo: str) -> str | None:
     return None
 
 
+def _readme_text(session, url: str) -> str | None:
+    """Baixa README com redirects validados e limite de memória."""
+    current = url
+    response = None
+    for redirect_count in range(6):
+        try:
+            GitHubClient._validate_download_url(current)
+        except GitHubError:
+            return None
+        response = session.get(
+            current, headers={"User-Agent": UA}, timeout=(10, 20),
+            stream=True, allow_redirects=False,
+        )
+        if response.status_code not in (301, 302, 303, 307, 308):
+            break
+        location = response.headers.get("Location")
+        response.close()
+        if not location or redirect_count >= 5:
+            return None
+        current = urljoin(current, location)
+    else:
+        return None
+
+    try:
+        if not response.ok:
+            return None
+        length = response.headers.get("Content-Length")
+        if length and length.isdigit() and int(length) > MAX_README_BYTES:
+            return None
+        content = bytearray()
+        for chunk in response.iter_content(64 * 1024):
+            content.extend(chunk)
+            if len(content) > MAX_README_BYTES:
+                return None
+        return bytes(content).decode(response.encoding or "utf-8", errors="replace")
+    finally:
+        response.close()
+
+
 def find_readme_image(session, repo: str) -> str | None:
     if repo.lower().startswith("ext/"):
         return None  # jogo de fora do GitHub: não há README para ler
@@ -305,10 +345,9 @@ def find_readme_image(session, repo: str) -> str | None:
     for name in ("README.md", "readme.md", "Readme.md"):
         raw = (f"https://gitlab.com/{repo[3:]}/-/raw/HEAD/{name}" if repo.lower().startswith("gl:")
                else f"https://raw.githubusercontent.com/{repo}/HEAD/{name}")
-        r = session.get(raw,
-                        headers={"User-Agent": UA}, timeout=15)
-        if r.ok:
-            return readme_image_url(r.text[:300_000], repo)
+        readme = _readme_text(session, raw)
+        if readme is not None:
+            return readme_image_url(readme, repo)
     return None
 
 
