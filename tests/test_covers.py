@@ -264,7 +264,7 @@ class Finder(unittest.TestCase):
     def test_candidates_platform_first_then_rest_deduped(self):
         class N(Net):
             n = 0
-            def post(self_, url, params=None, headers=None, timeout=None, data=None):
+            def post(self_, url, params=None, headers=None, timeout=None, data=None, stream=False, allow_redirects=True):
                 if "api.igdb.com" in url:
                     N.n += 1
                     if "platforms =" in data:
