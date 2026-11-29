@@ -333,7 +333,7 @@ def _readme_text(session, url: str) -> str | None:
             content.extend(chunk)
             if len(content) > MAX_README_BYTES:
                 return None
-        return bytes(content).decode(response.encoding or "utf-8", errors="replace")
+        return bytes(content).decode(getattr(response, "encoding", None) or "utf-8", errors="replace")
     finally:
         response.close()
 
