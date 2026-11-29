@@ -149,6 +149,23 @@ class Backup(unittest.TestCase):
         names = set(zipfile.ZipFile(z).namelist())
         self.assertEqual(names, {"saves/slot1.sav", "config.toml", "mods/m.cfg", "a.srm"})
 
+    def test_backup_temp_symlink_is_not_followed(self):
+        outside = self.tmp / "outside-temp.zip"
+        outside.write_bytes(b"KEEP")
+        backups = self.tmp / "Game" / backup.BACKUP_DIR
+        backups.mkdir(parents=True)
+        # O nome antigo era previsível: <timestamp>_<label>.tmp. Um .tmp
+        # plantado não pode mais ser aberto como destino de escrita.
+        planted = backups / "20261128-000000_v1.tmp"
+        try:
+            planted.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        result = backup.make_backup(self.old, backups, "v1")
+        self.assertTrue(result.is_file())
+        self.assertEqual(outside.read_bytes(), b"KEEP")
+        self.assertTrue(planted.is_symlink())
+
     def test_no_backup_when_nothing_to_save(self):
         empty = self.tmp / "E"
         (empty / "x").mkdir(parents=True)
@@ -210,6 +227,24 @@ class Backup(unittest.TestCase):
         self.assertEqual(backup.restore(evil, target), 1)
         self.assertFalse((outside / "owned.txt").exists())
         self.assertEqual((target / "safe.txt").read_bytes(), b"good")
+
+    def test_restore_destination_symlink_swap_cannot_overwrite_target(self):
+        outside = self.tmp / "restore-outside.txt"
+        outside.write_bytes(b"KEEP")
+        archive = self.tmp / "restore-symlink-race.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("owned.txt", b"RESTORED")
+        target = self.tmp / "restore-race-target"
+        target.mkdir()
+        dest = target / "owned.txt"
+        # Simula o estado perigoso encontrado após a checagem inicial:
+        # o destino é um link simbólico. A restauração deve não o seguir.
+        try:
+            dest.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        self.assertEqual(backup.restore(archive, target), 0)
+        self.assertEqual(outside.read_bytes(), b"KEEP")
 
     def test_restore_rejects_zip_symlink_entries(self):
         evil = self.tmp / "symlink-entry.zip"
@@ -329,6 +364,20 @@ class ManualBackup(unittest.TestCase):
         self.assertEqual(names, {"saves/s1.sav", "Game.exe", "data/a.pak", "config.toml"})
         self.assertEqual(n, 4)
         self.assertFalse(list((self.tmp / "out").glob("*.part")))
+
+    def test_manual_backup_part_symlink_is_not_followed(self):
+        outside = self.tmp / "outside-manual.zip"
+        outside.write_bytes(b"KEEP")
+        dest = self.tmp / "manual.zip"
+        planted = dest.with_name(dest.name + ".part")
+        try:
+            planted.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        result, _ = backup.make_manual_backup(self.old, dest, full=True)
+        self.assertEqual(result, dest)
+        self.assertEqual(outside.read_bytes(), b"KEEP")
+        self.assertTrue(planted.is_symlink())
 
     def test_saves_only_backup(self):
         dest, n = backup.make_manual_backup(self.game, self.tmp / "s.zip", full=False)
