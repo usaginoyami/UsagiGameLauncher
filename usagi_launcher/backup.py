@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import shutil
 import stat
+import tempfile
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -186,14 +187,25 @@ def make_backup(old_folder: Path, backups_dir: Path, label: str) -> Path | None:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in label)[:40] or "versao"
     dest = backups_dir / f"{stamp}_{safe}.zip"
-    tmp = dest.with_suffix(".tmp")
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-        for rel in rels:
-            try:
-                _write_file_to_zip(z, Path(old_folder) / rel, rel.as_posix())
-            except OSError:
-                continue
-    os.replace(tmp, dest)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.stem}-", suffix=".tmp", dir=backups_dir)
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w+b") as raw:
+            with zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as z:
+                for rel in rels:
+                    try:
+                        _write_file_to_zip(z, Path(old_folder) / rel, rel.as_posix())
+                    except OSError:
+                        continue
+            raw.flush()
+            os.fsync(raw.fileno())
+        os.replace(tmp, dest)
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
     prune(backups_dir)
     return dest
 
@@ -299,16 +311,30 @@ def restore(backup_zip: Path, target: Path) -> int:
             if unsafe or (dest.exists() and dest.is_dir()):
                 continue
             dest.parent.mkdir(parents=True, exist_ok=True)
+            # Escreve em arquivo exclusivo no mesmo diretório e publica por replace.
+            # Assim, um link criado no destino após a validação nunca é seguido.
+            fd, tmp_name = tempfile.mkstemp(prefix=".usagi-restore-", suffix=".tmp", dir=dest.parent)
+            tmp = Path(tmp_name)
             written = 0
-            with z.open(info) as src, open(dest, "wb") as out:
-                while chunk := src.read(1024 * 1024):
-                    written += len(chunk)
-                    restored += len(chunk)
-                    if written > info.file_size or written > MAX_RESTORE_FILE_BYTES or restored > MAX_RESTORE_TOTAL_BYTES:
-                        raise BackupError("O conteúdo real do backup excede os limites de segurança.")
-                    out.write(chunk)
-            if written != info.file_size:
-                raise BackupError(f"Tamanho inesperado no arquivo do backup: {info.filename}")
+            try:
+                with os.fdopen(fd, "wb") as out, z.open(info) as src:
+                    while chunk := src.read(1024 * 1024):
+                        written += len(chunk)
+                        restored += len(chunk)
+                        if written > info.file_size or written > MAX_RESTORE_FILE_BYTES or restored > MAX_RESTORE_TOTAL_BYTES:
+                            raise BackupError("O conteúdo real do backup excede os limites de segurança.")
+                        out.write(chunk)
+                    out.flush()
+                    os.fsync(out.fileno())
+                if written != info.file_size:
+                    raise BackupError(f"Tamanho inesperado no arquivo do backup: {info.filename}")
+                os.replace(tmp, dest)
+            except BaseException:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+                raise
             n += 1
     return n
 
@@ -380,21 +406,25 @@ def make_manual_backup(folder: Path, dest: Path, full: bool, progress=None, canc
             sizes[rel] = info.st_size
     total = sum(sizes.values())
     _check_dest(folder, dest, total)
-    tmp = dest.with_name(dest.name + ".part")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}-", suffix=".part", dir=dest.parent)
+    tmp = Path(tmp_name)
     done = n = 0
     try:
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as z:
-            for rel in rels:
-                if cancel is not None and cancel.is_set():
-                    raise BackupError("Backup cancelado.")
-                try:
-                    copied = _write_file_to_zip(z, folder / rel, rel.as_posix())
-                except OSError:
-                    continue  # arquivo sumiu, virou link ou está em uso: segue com o resto
-                n += 1
-                done += copied
-                if progress:
-                    progress("Compactando", done, total)
+        with os.fdopen(fd, "w+b") as raw:
+            with zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as z:
+                for rel in rels:
+                    if cancel is not None and cancel.is_set():
+                        raise BackupError("Backup cancelado.")
+                    try:
+                        copied = _write_file_to_zip(z, folder / rel, rel.as_posix())
+                    except OSError:
+                        continue  # arquivo sumiu, virou link ou está em uso: segue com o resto
+                    n += 1
+                    done += copied
+                    if progress:
+                        progress("Compactando", done, total)
+            raw.flush()
+            os.fsync(raw.fileno())
         os.replace(tmp, dest)
     except BaseException:
         try:
