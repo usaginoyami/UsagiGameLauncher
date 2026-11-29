@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-29T17:59:31+00:00",
+  "updated": "2026-11-29T18:01:25+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -1720,6 +1720,21 @@
       "added_at": "2026-11-29T17:58:17"
     },
     {
+      "repo": "Awis13/liberty-pro-max",
+      "name": "GTA 4",
+      "platform": "Outros",
+      "target": "macOS",
+      "description": "GTA IV (PC 1.0.8.0) statically recompiled to run natively on Apple silicon Macs and iPads (Apple TV experimental): Metal renderer, the episodes, ~100 fixes, saves through iCloud. Build it from your own copy with the Builder app; no game data included.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-11-16T11:39:16",
+      "adult": false,
+      "cover": "covers/awis13_liberty-pro-max.jpg"
+    },
+    {
       "repo": "DexNom/VIctory",
       "name": "GTA 6 (DexNom)",
       "platform": "Xbox",
@@ -1795,23 +1810,8 @@
       "cover": "covers/ivall_xcl.jpg"
     },
     {
-      "repo": "Awis13/liberty-pro-max",
-      "name": "GTA IV",
-      "platform": "Outros",
-      "target": "macOS",
-      "description": "GTA IV (PC 1.0.8.0) statically recompiled to run natively on Apple silicon Macs and iPads (Apple TV experimental): Metal renderer, the episodes, ~100 fixes, saves through iCloud. Build it from your own copy with the Builder app; no game data included.",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "added_at": "2026-11-16T11:39:16",
-      "adult": false,
-      "cover": "covers/awis13_liberty-pro-max.jpg"
-    },
-    {
       "repo": "benji-paname/regta-chinatown-wars-psp-recompilation",
-      "name": "GTA: Chinatown Wars (psp recompilation)",
+      "name": "GTA: Chinatown Wars",
       "platform": "PSP",
       "target": "",
       "description": "Native C++20 PC recompilation of Grand Theft Auto: Chinatown Wars PSP Europe ULES-01347 v1.01 for Windows x64. Private playable milestone; optimization and campaign validation in progress. Rust implementation archived.",
