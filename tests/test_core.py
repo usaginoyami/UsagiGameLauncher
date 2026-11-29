@@ -13,7 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from usagi_launcher import catalog, installer, paths  # noqa: E402
-from usagi_launcher.errors import Cancelled, InstallError, RateLimitError  # noqa: E402
+from usagi_launcher.errors import Cancelled, GitHubError, InstallError, RateLimitError  # noqa: E402
 from usagi_launcher.github_api import Asset, GitHubClient, Release, pick_release  # noqa: E402
 from usagi_launcher.library import Library  # noqa: E402
 from usagi_launcher.settings import Settings  # noqa: E402
