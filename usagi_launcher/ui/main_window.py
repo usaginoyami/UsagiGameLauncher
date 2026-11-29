@@ -12,7 +12,7 @@ from typing import Callable
 import requests
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal, QObject
 from PySide6.QtGui import (QKeySequence, QShortcut, QColor, QDesktopServices, QFont, QFontMetrics, QGuiApplication,
-                           QPainter, QPainterPath, QPen, QPixmap)
+                           QPainter, QPainterPath, QPen, QPixmap, QTextDocument)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QSystemTrayIcon, QCheckBox, QComboBox, QDialog, QFileDialog,
                                QFormLayout, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListView, QListWidget, QListWidgetItem, QMainWindow, QMenu,
@@ -57,6 +57,15 @@ def fmt_size(n: int) -> str:
 def _html_text(value: object) -> str:
     """Escapa dados externos antes de interpolá-los em HTML da interface."""
     return html.escape(str(value), quote=True)
+
+
+class SafeReleaseNotes(QTextBrowser):
+    """Exibe Markdown de releases sem HTML embutido nem imagens externas/locais."""
+
+    def loadResource(self, resource_type, name):
+        if resource_type == QTextDocument.ResourceType.ImageResource:
+            return None
+        return super().loadResource(resource_type, name)
 
 
 def fmt_date(iso: str) -> str:
@@ -578,7 +587,7 @@ class MainWindow(QMainWindow):
         self.d_mynote.setPlaceholderText("Sua nota sobre o jogo (só neste computador)…")
         self.d_mynote.setMaxLength(tracking.MAX_NOTE)
         self.d_mynote.editingFinished.connect(self._save_note)
-        self.d_notes = QTextBrowser()
+        self.d_notes = SafeReleaseNotes()
         self.d_notes.setOpenExternalLinks(True)
         self.d_notes.setPlaceholderText("As notas da release aparecem aqui.")
         dl.addWidget(self.d_cover)
@@ -885,7 +894,9 @@ class MainWindow(QMainWindow):
             if row.rec.get("playtime"):
                 lines.append(f"<b>Tempo de jogo:</b> {tracking.fmt_playtime(row.rec['playtime'])}")
         self.d_info.setText("<br>".join(lines))
-        self.d_notes.setMarkdown(rel.body if rel and rel.body else "")
+        self.d_notes.document().setMarkdown(
+            rel.body if rel and rel.body else "", QTextDocument.MarkdownFeature.MarkdownNoHTML
+        )
 
         busy = key in self.active
         self.b_main.setText("Jogar" if row.installed else ("Abrir página do jogo" if e.external else "Instalar"))
