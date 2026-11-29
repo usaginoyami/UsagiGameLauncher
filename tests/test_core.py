@@ -373,6 +373,25 @@ class InstallFlow(unittest.TestCase):
         self.assertFalse((self.tmp / "games" / "Game" / "v1.0.0").exists())
         self.assertFalse(any((self.tmp / "dl").iterdir()))
 
+    def test_install_rejects_symlinked_install_root_before_creating_version(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        sentinel = outside / "preserve.txt"
+        sentinel.write_text("não apagar", encoding="utf-8")
+        linked_root = self.tmp / "linked-games"
+        try:
+            linked_root.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Criação de symlink não disponível neste ambiente")
+
+        with self.assertRaises(InstallError):
+            installer.install(FakeClient(self.payload), self.rel, self._asset(),
+                              "Game", linked_root, self.tmp / "dl")
+
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "não apagar")
+        self.assertFalse((outside / "Game" / "v1.0.0").exists())
+        self.assertFalse(any((self.tmp / "dl").iterdir()))
+
     def test_repair_preserves_preexisting_reparo_directory(self):
         folder = self.tmp / "games" / "Game" / "v1.0.0"
         folder.mkdir(parents=True)
