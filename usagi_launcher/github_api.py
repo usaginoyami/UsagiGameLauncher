@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import socket
 import threading
 import time
 from dataclasses import dataclass, field
@@ -226,8 +227,20 @@ class GitHubClient:
             address = ipaddress.ip_address(host.strip("[]"))
         except ValueError:
             address = None
-        if address is not None and (not address.is_global or address.is_multicast):
-            raise GitHubError("Download recusado: endereço IP não público.")
+        if address is not None:
+            if not address.is_global or address.is_multicast:
+                raise GitHubError("Download recusado: endereço IP não público.")
+        else:
+            # Hostnames também podem apontar para loopback, rede privada ou link-local.
+            # Falha fechada se o DNS não puder ser validado.
+            try:
+                resolved = socket.getaddrinfo(host, port or 443, type=socket.SOCK_STREAM)
+                addresses = {ipaddress.ip_address(item[4][0].split("%", 1)[0])
+                             for item in resolved}
+            except (OSError, ValueError) as e:
+                raise GitHubError("Não foi possível validar o endereço do servidor de download.") from e
+            if not addresses or any(not item.is_global or item.is_multicast for item in addresses):
+                raise GitHubError("Download recusado: o domínio resolve para um endereço não público.")
         return host
 
     def download(self, url: str, dest: str | os.PathLike,
