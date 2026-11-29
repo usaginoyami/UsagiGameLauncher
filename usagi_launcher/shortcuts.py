@@ -88,11 +88,16 @@ def _backup_shortcuts(source: Path) -> Path:
         except FileExistsError:
             continue
         try:
-            with _open_regular_read(source) as src, os.fdopen(fd, "wb") as dst:
-                shutil.copyfileobj(src, dst)
-                dst.flush()
-                os.fsync(dst.fileno())
+            with _open_regular_read(source) as src:
+                with os.fdopen(fd, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                    dst.flush()
+                    os.fsync(dst.fileno())
         except BaseException:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
             try:
                 backup.unlink()
             except OSError:
@@ -303,6 +308,7 @@ def add_to_steam(name: str, exe: str | os.PathLike, args: str = "", base: Path |
     for user in users:
         _require_directory(user)
         config = user / "config"
+        _reject_link(config)
         if not config.exists():
             config.mkdir()
         _require_directory(config)
