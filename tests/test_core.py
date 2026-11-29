@@ -605,6 +605,22 @@ class SecureDownloads(unittest.TestCase):
         self.assertEqual(self.session.get.call_args_list[1].kwargs["headers"]["Authorization"], None)
         self.assertFalse(self.session.get.call_args_list[0].kwargs["allow_redirects"])
 
+    def test_download_does_not_follow_precreated_part_symlink(self):
+        sentinel = self.tmp / "sentinel.txt"
+        sentinel.write_bytes(b"keep this file")
+        part_link = self.tmp / "out.zip.part"
+        try:
+            part_link.symlink_to(sentinel)
+        except (OSError, NotImplementedError):
+            self.skipTest("sem suporte a symlink")
+        self.session.get.return_value = DownloadResponse(
+            200, {"Content-Length": "4"}, [b"data"])
+        dest = self.tmp / "out.zip"
+        self.client.download("https://cdn.example.net/file", dest, expected_size=4)
+        self.assertEqual(dest.read_bytes(), b"data")
+        self.assertEqual(sentinel.read_bytes(), b"keep this file")
+        self.assertTrue(part_link.is_symlink())
+
     def test_rejects_incomplete_download(self):
         self.session.get.return_value = DownloadResponse(
             200, {"Content-Length": "5"}, [b"four"])
