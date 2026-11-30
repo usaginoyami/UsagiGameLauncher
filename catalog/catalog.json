@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-29T18:42:37+00:00",
+  "updated": "2026-11-30T16:11:47+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -618,6 +618,20 @@
       "cover": "covers/rzrbld_reconflict.jpg"
     },
     {
+      "repo": "DahSidiAbdallah/ConkerBFDReloaded",
+      "name": "Conker's Bad Fur Day",
+      "platform": "N64",
+      "target": "Windows, Linux",
+      "description": "Conker's Bad Fur Day running natively on PC: an N64 recompilation with a Classic mode true to the N64 and a Modern mode (widescreen, smooth frame rate, free camera).",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "adult": false,
+      "cover": "covers/dahsidiabdallah_conkerbfdreloaded.jpg"
+    },
+    {
       "repo": "giacomozama/live-and-recompiled",
       "name": "Conker: Live & Reloaded",
       "platform": "Xbox",
@@ -631,20 +645,6 @@
       "added_at": "2026-11-16T11:46:41",
       "adult": false,
       "cover": "covers/giacomozama_live-and-recompiled.png"
-    },
-    {
-      "repo": "DahSidiAbdallah/ConkerBFDReloaded",
-      "name": "Conker's Bad Fur Day",
-      "platform": "N64",
-      "target": "Windows, Linux",
-      "description": "Conker's Bad Fur Day running natively on PC: an N64 recompilation with a Classic mode true to the N64 and a Modern mode (widescreen, smooth frame rate, free camera).",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "adult": false,
-      "cover": "covers/dahsidiabdallah_conkerbfdreloaded.jpg"
     },
     {
       "repo": "LorenzoAlfaro/CTRStaticRecomp",
@@ -1158,7 +1158,7 @@
       "link": "",
       "added_at": "2026-11-25T12:03:55",
       "adult": false,
-      "cover": "covers/tgp482_fcip-xexrecomp.png"
+      "cover": "covers/tgp482_fcip-xexrecomp.jpg"
     },
     {
       "repo": "samuelit0davila/fifa-street-pc-port",
@@ -1432,20 +1432,6 @@
       "cover": "covers/kiexster_god-of-war-recomp.jpg"
     },
     {
-      "repo": "YYOzcan/Tobiichi-Port",
-      "name": "God of War (PS2, outro port)",
-      "platform": "PS2",
-      "target": "Windows, Linux",
-      "description": "Port de God of War (PS2) para PC por recompilação estática.",
-      "notes": "Requer a sua própria cópia do jogo.",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "God of War (2005 video game)",
-      "link": "",
-      "adult": false,
-      "cover": "covers/yyozcan_tobiichi-port.jpg"
-    },
-    {
       "repo": "Waffle565/God-Of-War-Native-Port",
       "name": "God of War (PS2)",
       "platform": "PS2",
@@ -1458,6 +1444,20 @@
       "link": "",
       "adult": false,
       "cover": "covers/waffle565_god-of-war-native-port.jpg"
+    },
+    {
+      "repo": "YYOzcan/Tobiichi-Port",
+      "name": "God of War (PS2, outro port)",
+      "platform": "PS2",
+      "target": "Windows, Linux",
+      "description": "Port de God of War (PS2) para PC por recompilação estática.",
+      "notes": "Requer a sua própria cópia do jogo.",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "God of War (2005 video game)",
+      "link": "",
+      "adult": false,
+      "cover": "covers/yyozcan_tobiichi-port.jpg"
     },
     {
       "repo": "DrummingBird1/gow-psp-recomp",
@@ -1715,9 +1715,9 @@
       "homepage": "",
       "cover_title": "",
       "link": "",
+      "added_at": "2026-11-29T17:58:17",
       "adult": false,
-      "cover": "covers/brcly_tuxbox.jpg",
-      "added_at": "2026-11-29T17:58:17"
+      "cover": "covers/brcly_tuxbox.jpg"
     },
     {
       "repo": "Awis13/liberty-pro-max",
@@ -1745,9 +1745,9 @@
       "homepage": "",
       "cover_title": "",
       "link": "",
+      "added_at": "2026-11-29T17:52:48",
       "adult": false,
-      "cover": "covers/dexnom_victory.jpg",
-      "added_at": "2026-11-29T17:52:48"
+      "cover": "covers/dexnom_victory.jpg"
     },
     {
       "repo": "ProjectLeonidaL/leonida",
@@ -2750,6 +2750,21 @@
       "cover": "covers/oenderg_reflourished-darwin.png"
     },
     {
+      "repo": "drakolordx7/pokopia-recomp",
+      "name": "Pokopia recomp",
+      "platform": "Switch 2",
+      "target": "",
+      "description": "Pokémon Pokopia (Switch 2) recompiled to run natively on Windows.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-11-03T10:46:23",
+      "adult": false,
+      "cover": "covers/drakolordx7_pokopia-recomp.jpg"
+    },
+    {
       "repo": "Veemyu/strahlender-xnu",
       "name": "Pokémon Brilliant Diamond",
       "platform": "Switch",
@@ -2896,21 +2911,6 @@
       "link": "",
       "adult": false,
       "cover": "covers/raulzrrs_letsgo-recomp.jpg"
-    },
-    {
-      "repo": "drakolordx7/pokopia-recomp",
-      "name": "Pokopia recomp",
-      "platform": "Switch 2",
-      "target": "",
-      "description": "Pokémon Pokopia (Switch 2) recompiled to run natively on Windows.",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "added_at": "2026-11-03T10:46:23",
-      "adult": false,
-      "cover": "covers/drakolordx7_pokopia-recomp.jpg"
     },
     {
       "repo": "jacquesdupontd/port0r",
@@ -4363,8 +4363,8 @@
       "homepage": "",
       "cover_title": "",
       "link": "",
-      "adult": false,
-      "added_at": "2026-11-29T18:11:09"
+      "added_at": "2026-11-29T18:11:09",
+      "adult": false
     },
     {
       "repo": "filippgl/xena-psx-decomp",
@@ -4598,21 +4598,6 @@
       "cover": "covers/harbourmasters_shipwright.jpg"
     },
     {
-      "repo": "ItsNotRexed/Hookshot",
-      "name": "Zelda: Ocarina of Time (Hookshot)",
-      "platform": "Switch",
-      "target": "",
-      "description": "Hookshot Is A Native PC Recompilation Of The Switch 2 Ocarina Of Time Remake",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "added_at": "2026-11-27T17:13:06",
-      "adult": false,
-      "cover": "covers/itsnotrexed_hookshot.jpg"
-    },
-    {
       "repo": "ext/zelda-ocarina-of-time-hookshot-2",
       "name": "Zelda: Ocarina of Time (Hookshot)",
       "platform": "Switch 2",
@@ -4626,6 +4611,21 @@
       "added_at": "2026-11-17T14:03:08",
       "adult": false,
       "cover": "covers/ext_zelda-ocarina-of-time-hookshot-2.jpg"
+    },
+    {
+      "repo": "ItsNotRexed/Hookshot",
+      "name": "Zelda: Ocarina of Time (Hookshot)",
+      "platform": "Switch",
+      "target": "",
+      "description": "Hookshot Is A Native PC Recompilation Of The Switch 2 Ocarina Of Time Remake",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-11-27T17:13:06",
+      "adult": false,
+      "cover": "covers/itsnotrexed_hookshot.jpg"
     },
     {
       "repo": "ext/zelda-ocarina-of-time-longshot",
@@ -4740,9 +4740,9 @@
       "homepage": "",
       "cover_title": "",
       "link": "",
+      "added_at": "2026-11-29T18:40:47",
       "adult": false,
-      "cover": "covers/zeldaret_tww.jpg",
-      "added_at": "2026-11-29T18:40:47"
+      "cover": "covers/zeldaret_tww.jpg"
     },
     {
       "repo": "daniel-madrid-07/weeping-of-the-empire",
