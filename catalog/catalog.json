@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-01T17:12:11+00:00",
+  "updated": "2026-12-01T17:17:37+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -1858,7 +1858,7 @@
       "repo": "lobomfz/VIctory-xmem",
       "name": "GTA 6 (VIctory xmem AMD)",
       "platform": "Outros",
-      "target": "",
+      "target": "Linux",
       "description": "",
       "notes": "",
       "asset_hint": "",
