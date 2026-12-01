@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-01T17:17:37+00:00",
+  "updated": "2026-12-01T20:20:44+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -1778,6 +1778,21 @@
       "added_at": "2026-11-25T12:02:53",
       "adult": false,
       "cover": "covers/projectleonidal_leonida.jpg"
+    },
+    {
+      "repo": "ProjectLeonida/mandy",
+      "name": "GTA 6 (mandy)",
+      "platform": "Xbox",
+      "target": "",
+      "description": "A continuation of Leonida, the Xbox > PC port interface for GTA VI",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "adult": false,
+      "cover": "covers/projectleonida_mandy.jpg",
+      "added_at": "2026-12-01T20:20:42"
     },
     {
       "repo": "n-romanovich/NVIctory",
