@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-02T01:52:23+00:00",
+  "updated": "2026-12-02T14:39:05+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -618,6 +618,20 @@
       "cover": "covers/rzrbld_reconflict.jpg"
     },
     {
+      "repo": "DahSidiAbdallah/ConkerBFDReloaded",
+      "name": "Conker's Bad Fur Day",
+      "platform": "N64",
+      "target": "Windows, Linux",
+      "description": "Conker's Bad Fur Day running natively on PC: an N64 recompilation with a Classic mode true to the N64 and a Modern mode (widescreen, smooth frame rate, free camera).",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "adult": false,
+      "cover": "covers/dahsidiabdallah_conkerbfdreloaded.jpg"
+    },
+    {
       "repo": "giacomozama/live-and-recompiled",
       "name": "Conker: Live & Reloaded",
       "platform": "Xbox",
@@ -631,20 +645,6 @@
       "added_at": "2026-11-16T11:46:41",
       "adult": false,
       "cover": "covers/giacomozama_live-and-recompiled.png"
-    },
-    {
-      "repo": "DahSidiAbdallah/ConkerBFDReloaded",
-      "name": "Conker's Bad Fur Day",
-      "platform": "N64",
-      "target": "Windows, Linux",
-      "description": "Conker's Bad Fur Day running natively on PC: an N64 recompilation with a Classic mode true to the N64 and a Modern mode (widescreen, smooth frame rate, free camera).",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "adult": false,
-      "cover": "covers/dahsidiabdallah_conkerbfdreloaded.jpg"
     },
     {
       "repo": "LorenzoAlfaro/CTRStaticRecomp",
@@ -1432,20 +1432,6 @@
       "cover": "covers/kiexster_god-of-war-recomp.jpg"
     },
     {
-      "repo": "YYOzcan/Tobiichi-Port",
-      "name": "God of War (PS2, outro port)",
-      "platform": "PS2",
-      "target": "Windows, Linux",
-      "description": "Port de God of War (PS2) para PC por recompilação estática.",
-      "notes": "Requer a sua própria cópia do jogo.",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "God of War (2005 video game)",
-      "link": "",
-      "adult": false,
-      "cover": "covers/yyozcan_tobiichi-port.jpg"
-    },
-    {
       "repo": "Waffle565/God-Of-War-Native-Port",
       "name": "God of War (PS2)",
       "platform": "PS2",
@@ -1460,6 +1446,20 @@
       "cover": "covers/waffle565_god-of-war-native-port.jpg"
     },
     {
+      "repo": "YYOzcan/Tobiichi-Port",
+      "name": "God of War (PS2, outro port)",
+      "platform": "PS2",
+      "target": "Windows, Linux",
+      "description": "Port de God of War (PS2) para PC por recompilação estática.",
+      "notes": "Requer a sua própria cópia do jogo.",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "God of War (2005 video game)",
+      "link": "",
+      "adult": false,
+      "cover": "covers/yyozcan_tobiichi-port.jpg"
+    },
+    {
       "repo": "DrummingBird1/gow-psp-recomp",
       "name": "God of War (PSP) Chains of Olympus + Ghost of Sparta",
       "platform": "PSP",
@@ -1471,7 +1471,7 @@
       "cover_title": "",
       "link": "",
       "adult": false,
-      "cover": "covers/drummingbird1_gow-psp-recomp.jpg"
+      "cover": "covers/drummingbird1_gow-psp-recomp.png"
     },
     {
       "repo": "arnaldolima1/gow-ascension-pc",
@@ -1750,21 +1750,6 @@
       "cover": "covers/dexnom_victory.jpg"
     },
     {
-      "repo": "readmet3xt-lab/foxhound",
-      "name": "GTA 6 (foxhound)",
-      "platform": "Xbox",
-      "target": "",
-      "description": "Xbox Series compatibility-layer fork tuned for NVIDIA RTX: DLSS Super Resolution and Frame Generation, native 1440p on the Series X profile, fewer stalls. Bring your own copy of the title.",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "adult": false,
-      "added_at": "2026-12-01T17:10:58",
-      "cover": "covers/readmet3xt-lab_foxhound.jpg"
-    },
-    {
       "repo": "ProjectLeonidaL/leonida",
       "name": "GTA 6 (leonida)",
       "platform": "Xbox Series S/X",
@@ -1778,36 +1763,6 @@
       "added_at": "2026-11-25T12:02:53",
       "adult": false,
       "cover": "covers/projectleonidal_leonida.jpg"
-    },
-    {
-      "repo": "ProjectLeonida/mandy",
-      "name": "GTA 6 (mandy)",
-      "platform": "Xbox",
-      "target": "",
-      "description": "A continuation of Leonida, the Xbox > PC port interface for GTA VI",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "adult": false,
-      "cover": "covers/projectleonida_mandy.jpg",
-      "added_at": "2026-12-01T20:20:42"
-    },
-    {
-      "repo": "n-romanovich/NVIctory",
-      "name": "GTA 6 (NVIctory)",
-      "platform": "Xbox",
-      "target": "",
-      "description": "Native Windows x64 + Direct3D 12 Xbox Series X|S compatibility layer engineered for NVIDIA GeForce RTX (Wave32) GPUs with near-ideal gameplay rendering",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "adult": false,
-      "cover": "covers/n-romanovich_nvictory.jpg",
-      "added_at": "2026-12-01T17:12:06"
     },
     {
       "repo": "aashiqkhan9568-ctrl/project-leonida-gta-vi-port",
@@ -1825,36 +1780,6 @@
       "cover": "covers/aashiqkhan9568-ctrl_project-leonida-gta-vi-port.png"
     },
     {
-      "repo": "ReTerryDavis/ReVIctory",
-      "name": "GTA 6 (Re VIctory AMD)",
-      "platform": "Outros",
-      "target": "",
-      "description": "",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "adult": false,
-      "added_at": "2026-12-01T17:08:36",
-      "cover": "covers/reterrydavis_revictory.jpg"
-    },
-    {
-      "repo": "eikkapine/victory-amd",
-      "name": "GTA 6 (Victory AMD)",
-      "platform": "Xbox",
-      "target": "",
-      "description": "AMD Radeon (RDNA2/3/4)-tuned fork of the VIctory Xbox Series compatibility layer. GPL-3.0. No game content.",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "adult": false,
-      "cover": "covers/eikkapine_victory-amd.jpg",
-      "added_at": "2026-12-01T17:10:09"
-    },
-    {
       "repo": "trustno1-coder/VIctory-NVIDIA",
       "name": "GTA 6 (VIctory NVIDIA)",
       "platform": "Xbox Serie S/X",
@@ -1868,21 +1793,6 @@
       "added_at": "2026-11-29T11:37:44",
       "adult": false,
       "cover": "covers/trustno1-coder_victory-nvidia.png"
-    },
-    {
-      "repo": "lobomfz/VIctory-xmem",
-      "name": "GTA 6 (VIctory xmem AMD)",
-      "platform": "Outros",
-      "target": "Linux",
-      "description": "",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "adult": false,
-      "cover": "covers/lobomfz_victory-xmem.jpg",
-      "added_at": "2026-12-01T17:07:57"
     },
     {
       "repo": "Marvisak/VIctory",
@@ -2158,6 +2068,21 @@
       "added_at": "2026-11-09T00:00:05",
       "adult": false,
       "cover": "covers/rzrbld_thefamilia.png"
+    },
+    {
+      "repo": "chrissotraidis/kartpad",
+      "name": "Mario Kart (kartpad)",
+      "platform": "Wii",
+      "target": "Windows, macOS, Android",
+      "description": "Mario Kart Wii and Retro Rewind, native for Android, iOS, iPadOS and macOS, with an experimental tvOS preview.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "https://github.com/chrissotraidis/kartpad/releases/latest",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-02T11:38:51",
+      "adult": false,
+      "cover": "covers/chrissotraidis_kartpad.jpg"
     },
     {
       "repo": "OpenGP-dev/OpenGP",
@@ -2840,6 +2765,21 @@
       "cover": "covers/oenderg_reflourished-darwin.png"
     },
     {
+      "repo": "drakolordx7/pokopia-recomp",
+      "name": "Pokopia recomp",
+      "platform": "Switch 2",
+      "target": "",
+      "description": "Pokémon Pokopia (Switch 2) recompiled to run natively on Windows.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-11-03T10:46:23",
+      "adult": false,
+      "cover": "covers/drakolordx7_pokopia-recomp.jpg"
+    },
+    {
       "repo": "Veemyu/strahlender-xnu",
       "name": "Pokémon Brilliant Diamond",
       "platform": "Switch",
@@ -2986,21 +2926,6 @@
       "link": "",
       "adult": false,
       "cover": "covers/raulzrrs_letsgo-recomp.jpg"
-    },
-    {
-      "repo": "drakolordx7/pokopia-recomp",
-      "name": "Pokopia recomp",
-      "platform": "Switch 2",
-      "target": "",
-      "description": "Pokémon Pokopia (Switch 2) recompiled to run natively on Windows.",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "added_at": "2026-11-03T10:46:23",
-      "adult": false,
-      "cover": "covers/drakolordx7_pokopia-recomp.jpg"
     },
     {
       "repo": "jacquesdupontd/port0r",
@@ -3776,6 +3701,21 @@
       "cover": "covers/marinohardin_awayteamef.jpg"
     },
     {
+      "repo": "MikeSemicolonD/RogueSquadron64Recomp",
+      "name": "Star Wars Rogue Squadron",
+      "platform": "N64",
+      "target": "Windows, Linux, macOS, Android",
+      "description": "A fully playable (AI assisted) static recompilation of Star Wars: Rogue Squadron on N64 for Windows 10, Linux, MacOS & Android",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "https://mikesemicolond.github.io/RogueSquadron64Recomp/",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-02T11:38:54",
+      "adult": false,
+      "cover": "covers/mikesemicolond_roguesquadron64recomp.jpg"
+    },
+    {
       "repo": "tmcleroy/sfa2-recomp",
       "name": "Street Fighter Alpha 2",
       "platform": "Arcade",
@@ -4310,7 +4250,7 @@
       "link": "",
       "added_at": "2026-11-09T00:11:33",
       "adult": false,
-      "cover": "covers/mr-finster_vf3-recomp.jpg"
+      "cover": "covers/mr-finster_vf3-recomp.png"
     },
     {
       "repo": "rzrbld/vurus",
@@ -4818,6 +4758,21 @@
       "link": "",
       "adult": false,
       "cover": "covers/valentderah_totk-pc-recomp.jpg"
+    },
+    {
+      "repo": "chrissotraidis/bluewake",
+      "name": "Zelda: The Wind Waker (bluewake)",
+      "platform": "GameCube",
+      "target": "Windows, Linux, macOS, Android",
+      "description": "The Legend of Zelda: The Wind Waker Recompiled. Native for macOS, iOS, Windows, Linux, and Android.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "https://github.com/chrissotraidis/bluewake/releases/latest",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-02T11:38:56",
+      "adult": false,
+      "cover": "covers/chrissotraidis_bluewake.png"
     },
     {
       "repo": "zeldaret/tww",
