@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-02T01:25:27+00:00",
+  "updated": "2026-12-02T01:52:23+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -4310,7 +4310,7 @@
       "link": "",
       "added_at": "2026-11-09T00:11:33",
       "adult": false,
-      "cover": "covers/mr-finster_vf3-recomp.png"
+      "cover": "covers/mr-finster_vf3-recomp.jpg"
     },
     {
       "repo": "rzrbld/vurus",
