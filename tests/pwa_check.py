@@ -83,6 +83,13 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route("**/*", lambda r: route(r) if ("githubusercontent" in r.request.url or "api.github.com" in r.request.url or "gitlab.com" in r.request.url) else r.continue_())
     page.goto(f"http://127.0.0.1:{port}/")
+    csp = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content") or ""
+    check("default-src 'self'" in csp and "script-src 'self'" in csp,
+          "Curador aplica CSP restritiva para scripts e recursos por padrão")
+    check("object-src 'none'" in csp and "base-uri 'self'" in csp and "frame-src 'none'" in csp,
+          "CSP bloqueia plugins, alteração de base URL e carregamento de frames")
+    check(page.locator('meta[name="referrer"]').get_attribute("content") == "no-referrer",
+          "Curador não envia URL de origem no cabeçalho Referer")
     page.wait_for_selector(".game")
     n = len(doc["games"])
     check(page.locator(".game").count() == n, f"lista mostra os {n} jogos do catálogo")
