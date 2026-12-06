@@ -277,7 +277,7 @@ class SettingsDialog(QDialog):
 
         guard = QLabel("🔒 Token e chaves ficam no Gerenciador de Credenciais do Windows, não no arquivo."
                        if settings.secrets_protected() else
-                       "Token e chaves ficam no arquivo de configurações deste usuário.")
+                       "⚠ ATENÇÃO: token e chaves ficam no arquivo de configurações deste usuário, sem proteção do Gerenciador de Credenciais.")
         guard.setWordWrap(True)
         guard.setStyleSheet(f"color:{theme.MUTED}; font-size: 8.5pt;")
         form.addRow("", guard)
@@ -2472,7 +2472,12 @@ class MainWindow(QMainWindow):
             if bool(self.settings.get("show_adult")) != old_adult or old_hidden != list(self.settings.get("hidden") or []):
                 self.reload_entries()
                 self.apply_filters()
-            self.statusBar().showMessage("Configurações salvas.")
+            if self.settings.secrets_protected():
+                self.statusBar().showMessage("Configurações salvas.")
+            else:
+                self.statusBar().showMessage(
+                    "Configurações salvas, mas token/chaves ficaram no arquivo sem proteção do Windows.", 12000
+                )
 
     # -------------------------------------------------------------- saída
     def closeEvent(self, event) -> None:

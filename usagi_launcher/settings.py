@@ -50,7 +50,12 @@ class Settings:
         self.path = Path(path) if path else paths.data_dir() / "settings.json"
         self.vault = vault.default_backend() if backend == "auto" else backend
         stored = load_json(self.path, {})
-        self._data: dict[str, Any] = {**DEFAULTS, **(stored if isinstance(stored, dict) else {})}
+        stored_data = stored if isinstance(stored, dict) else {}
+        self._data: dict[str, Any] = {**DEFAULTS, **stored_data}
+        # Um segredo legado ainda no JSON não está protegido até ser migrado com sucesso.
+        self._secrets_protected = self.vault is not None and not any(
+            str(stored_data.get(key) or "") for key in SECRET_KEYS
+        )
         if self.vault is not None:
             for key in SECRET_KEYS:
                 if not self._data.get(key):  # o que sobrou em texto puro é migrado no próximo save()
@@ -70,6 +75,7 @@ class Settings:
 
     def save(self) -> None:
         data = dict(self._data)
+        protected = self.vault is not None
         if self.vault is not None:
             for key in SECRET_KEYS:
                 value = str(data.get(key) or "")
@@ -79,10 +85,14 @@ class Settings:
                     ok = False
                 if ok:
                     data[key] = ""  # guardado no cofre: o arquivo não leva o segredo
+                else:
+                    protected = False  # fallback em texto puro: não afirmar que está protegido
+        self._secrets_protected = False
         save_json(self.path, data)
+        self._secrets_protected = protected
 
     def secrets_protected(self) -> bool:
-        return self.vault is not None
+        return self._secrets_protected
 
     def install_dir(self) -> Path:
         raw = (self.get("install_dir") or "").strip()
