@@ -101,7 +101,7 @@ with sync_playwright() as pw:
           "token não é gravado na sessionStorage")
     check(page.evaluate("localStorage.getItem('token')") is None,
           "token não é gravado na localStorage")
-    check(page.locator("#toast").inner_text().includes("Token salvo nesta sessão"),
+    check("Token salvo nesta sessão" in page.locator("#toast").inner_text(),
           "interface confirma token temporário em memória")
     page.locator(".game").first.click()
     page.fill("input[maxlength='80']", "Nome Editado no Celular")
