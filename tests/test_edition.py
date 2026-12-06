@@ -347,10 +347,13 @@ class Secrets(unittest.TestCase):
         self.path.write_text(json.dumps({"github_token": "old", "igdb_client_secret": "s"}))
         v = vault.MemoryBackend()
         s = Settings(self.path, backend=v)
+        self.assertFalse(s.secrets_protected())
         self.assertEqual(s.get("github_token"), "old")
         s.save()
+        self.assertTrue(s.secrets_protected())
         self.assertEqual(v.get("github_token"), "old")
         self.assertEqual(json.loads(self.path.read_text())["github_token"], "")
+
 
     def test_no_vault_keeps_file(self):
         s = Settings(self.path, backend=None)
@@ -368,6 +371,7 @@ class Secrets(unittest.TestCase):
         s.set("github_token", "x")
         s.save()
         self.assertEqual(json.loads(self.path.read_text())["github_token"], "x")
+        self.assertFalse(s.secrets_protected())
 
     def test_clearing_deletes_from_vault(self):
         v = vault.MemoryBackend()
