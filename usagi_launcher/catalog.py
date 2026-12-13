@@ -12,7 +12,7 @@ from .errors import RateLimitError
 from .jsonio import load_json, save_json
 
 PLATFORMS = [
-    "N64", "Xbox 360", "Xbox One", "Xbox", "PS4", "PS3", "PS2", "PS1", "PSP", "GameCube", "Wii",
+    "N64", "Xbox Series X/S", "Xbox 360", "Xbox One", "Xbox", "PS4", "PS3", "PS2", "PS1", "PSP", "GameCube", "Wii",
     "Switch", "Dreamcast", "SNES", "NES", "Game Boy", "GBA", "DS", "Outros",
 ]
 
