@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-13T16:01:37+00:00",
+  "updated": "2026-12-13T16:11:16+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -1855,6 +1855,21 @@
       "cover": "covers/ivall_xcl.jpg"
     },
     {
+      "repo": "batinium/gta-sa-ps2-recompiled",
+      "name": "GTA San Andreas",
+      "platform": "PS2",
+      "target": "Windows, Linux, macOS, Android",
+      "description": "GTA San Andreas (PS2) statically recompiled into a native program, with mod support. Bring your own disc.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-13T13:10:40",
+      "adult": false,
+      "cover": "covers/batinium_gta-sa-ps2-recompiled.jpg"
+    },
+    {
       "repo": "benji-paname/regta-chinatown-wars-psp-recompilation",
       "name": "GTA: Chinatown Wars",
       "platform": "PSP",
@@ -2304,6 +2319,21 @@
       "cover": "covers/bc160201983_medievil_2019_pc_port.jpg"
     },
     {
+      "repo": "BevelTipDrip/medievil-dans-revival",
+      "name": "medievil dans revival",
+      "platform": "PS4",
+      "target": "",
+      "description": "This is a port for the 2019 MediEvil PS4 Remake for the PC & Steamdeck ( Linux / Windows ). The goal of this project is to optimize performance to the highest degree possible. The project can currently exceed 60 FPS on steam deck, and hold 60 in the heaviest areas. DLSS, custom Glyphs, Mouse input, HDR, native PC menus, and more.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-13T13:10:47",
+      "adult": false,
+      "cover": "covers/beveltipdrip_medievil-dans-revival.jpg"
+    },
+    {
       "repo": "MegaMan64Recomp/MegaMan64Recompiled",
       "name": "Mega Man 64",
       "platform": "N64",
@@ -2577,6 +2607,36 @@
       "link": "",
       "adult": false,
       "cover": "covers/talhamudo_nfsu2recomp.jpg"
+    },
+    {
+      "repo": "nsmbu-recomp/nsmbu-recomp",
+      "name": "New Super Mario Bros. U",
+      "platform": "Outros",
+      "target": "",
+      "description": "New Super Mario Bros. U: Native Port / Recompilation",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-13T13:10:49",
+      "adult": false,
+      "cover": "covers/nsmbu-recomp_nsmbu-recomp.jpg"
+    },
+    {
+      "repo": "andrlshk/nfshpr_nx2android",
+      "name": "nfshpr nx 2android",
+      "platform": "Switch",
+      "target": "Android",
+      "description": "Native ARM64 Android port of Need for Speed: Hot Pursuit Remastered (Switch) with Vulkan renderer, 60 FPS, and AAudio.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-13T13:10:51",
+      "adult": false,
+      "cover": "covers/andrlshk_nfshpr_nx2android.jpg"
     },
     {
       "repo": "gamboozino/ngbrecomp",
@@ -3102,6 +3162,21 @@
       "added_at": "2026-11-07T13:25:58",
       "adult": false,
       "cover": "covers/gl_andyalrlabs_recasted.jpg"
+    },
+    {
+      "repo": "TGP482/RDR-XBERecomp",
+      "name": "RDR XBERecomp",
+      "platform": "Xbox",
+      "target": "",
+      "description": "An unofficial original Xbox version PC port of Red Dead Revolver via static recompilation.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "discord.gg/8dAn4ZSsap",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-13T13:10:43",
+      "adult": false,
+      "cover": "covers/tgp482_rdr-xberecomp.png"
     },
     {
       "repo": "Nazatric/Re-Port",
@@ -3788,6 +3863,21 @@
       "link": "",
       "adult": false,
       "cover": "covers/gtteancum_spideyps1recomp.png"
+    },
+    {
+      "repo": "leoncon99/Spyro-Recomp-Trilogy",
+      "name": "Spyro Recomp Trilogy",
+      "platform": "PS1",
+      "target": "",
+      "description": "A non-commercial fan project dedicated to recompiling all three original Spyro the Dragon games for PlayStation 1, with support for both PAL and NTSC versions.",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-13T13:10:45",
+      "adult": false,
+      "cover": "covers/leoncon99_spyro-recomp-trilogy.jpg"
     },
     {
       "repo": "marinohardin/AwayTeamEF",
