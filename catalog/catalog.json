@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-13T16:11:16+00:00",
+  "updated": "2026-12-13T16:46:23+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -1691,21 +1691,6 @@
       "cover": "covers/gl_rygt-team_rygt7.jpg"
     },
     {
-      "repo": "almost-drowned-rat/Grand-Theft-Auto-2-Recompiled",
-      "name": "Grand Theft Auto 2 Recompiled",
-      "platform": "Outros",
-      "target": "",
-      "description": "GTA 2 (PC, 2004 freeware) statically recompiled for Linux, Windows and Android - Vulkan, no game data included",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "added_at": "2026-12-06T14:54:28",
-      "adult": false,
-      "cover": "covers/almost-drowned-rat_grand-theft-auto-2-recompiled.jpg"
-    },
-    {
       "repo": "HayatoG/gr2_pc",
       "name": "Gravity Rush 2",
       "platform": "PS4",
@@ -1735,9 +1720,24 @@
       "cover": "covers/brcly_tuxbox.jpg"
     },
     {
+      "repo": "almost-drowned-rat/Grand-Theft-Auto-2-Recompiled",
+      "name": "GTA 2 Recompiled",
+      "platform": "PC",
+      "target": "Windows, Linux, Android",
+      "description": "GTA 2 (PC, 2004 freeware) statically recompiled for Linux, Windows and Android - Vulkan, no game data included",
+      "notes": "",
+      "asset_hint": "",
+      "homepage": "",
+      "cover_title": "",
+      "link": "",
+      "added_at": "2026-12-06T14:54:28",
+      "adult": false,
+      "cover": "covers/almost-drowned-rat_grand-theft-auto-2-recompiled.jpg"
+    },
+    {
       "repo": "Awis13/liberty-pro-max",
       "name": "GTA 4",
-      "platform": "Outros",
+      "platform": "PC",
       "target": "macOS",
       "description": "GTA IV (PC 1.0.8.0) statically recompiled to run natively on Apple silicon Macs and iPads (Apple TV experimental): Metal renderer, the episodes, ~100 fixes, saves through iCloud. Build it from your own copy with the Builder app; no game data included.",
       "notes": "",
@@ -2611,7 +2611,7 @@
     {
       "repo": "nsmbu-recomp/nsmbu-recomp",
       "name": "New Super Mario Bros. U",
-      "platform": "Outros",
+      "platform": "Wii U",
       "target": "",
       "description": "New Super Mario Bros. U: Native Port / Recompilation",
       "notes": "",
@@ -3177,21 +3177,6 @@
       "added_at": "2026-12-13T13:10:43",
       "adult": false,
       "cover": "covers/tgp482_rdr-xberecomp.png"
-    },
-    {
-      "repo": "Nazatric/Re-Port",
-      "name": "Re Port (Android Game Ports)",
-      "platform": "Outros",
-      "target": "Android",
-      "description": "Android Game Ports Put Into A Beautiful App",
-      "notes": "",
-      "asset_hint": "",
-      "homepage": "",
-      "cover_title": "",
-      "link": "",
-      "added_at": "2026-11-11T11:56:35",
-      "adult": false,
-      "cover": "covers/nazatric_re-port.png"
     },
     {
       "repo": "rzrbld/ReRED_Faction_Duo",
@@ -4740,7 +4725,7 @@
     {
       "repo": "DoutorRaposo/moonpearl",
       "name": "Zelda: A Link to the Past (moonpearl)",
-      "platform": "Outros",
+      "platform": "SNES",
       "target": "Android",
       "description": "Android port of snesrev/zelda3 (ALttP reimplementation): widescreen, rewind, shaders, MSU-1, save states, controller support. Bring your own ROM.",
       "notes": "",
@@ -5001,7 +4986,7 @@
     {
       "repo": "zeldaret/tww",
       "name": "Zelda: The Wind Waker (Decomp)",
-      "platform": "Outros",
+      "platform": "GameCube",
       "target": "",
       "description": "Decompilation of The Legend of Zelda: The Wind Waker",
       "notes": "",
