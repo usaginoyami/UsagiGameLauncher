@@ -247,7 +247,8 @@ class Finder(unittest.TestCase):
         data, _ = finder.find(Entry("a/b", platform="Xbox Series X/S", cover_title="Black"))
         self.assertEqual(data, PNG)
         self.assertIn("platforms = (169)", seen[0])
-\n    def test_igdb_unknown_platform_has_no_filter(self):
+
+    def test_igdb_unknown_platform_has_no_filter(self):
         seen = []
         net = self._igdb_net([{"name": "Black", "cover": {"image_id": "ok"}}], seen)
         covers.CoverFinder(net, igdb_id="C", igdb_secret="S").find(Entry("a/b", platform="Outros", cover_title="Black"))
