@@ -12,7 +12,7 @@ from .errors import RateLimitError
 from .jsonio import load_json, save_json
 
 PLATFORMS = [
-    "N64", "Xbox 360", "Xbox One", "Xbox", "PS4", "PS3", "PS2", "PS1", "PSP", "GameCube", "Wii",
+    "N64", "Xbox Series X/S", "Xbox 360", "Xbox One", "Xbox", "PS4", "PS3", "PS2", "PS1", "PSP", "GameCube", "Wii",
     "Switch", "Dreamcast", "SNES", "NES", "Game Boy", "GBA", "DS", "Outros",
 ]
 
@@ -79,6 +79,7 @@ def is_windows_target(name: str) -> bool:
 _PLATFORM_PATTERNS: list[tuple[str, str]] = [
     ("N64", r"\bn64\b|nintendo ?64"),
     ("Xbox 360", r"xbox ?360|\bx360\b|xenon"),
+    ("Xbox Series X/S", r"xbox series [xs]|\bseries [xs]\b"),
     ("PS4", r"\bps4\b|playstation ?4"),
     ("PS3", r"\bps3\b|playstation ?3"),
     ("PSP", r"\bpsp\b|playstation portable"),

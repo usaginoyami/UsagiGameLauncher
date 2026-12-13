@@ -3,7 +3,7 @@
 const REPO = "usaginoyami/UsagiGameLauncher", BRANCH = "main", DIR = "catalog";
 const RAW = `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${DIR}/`;
 const API = "https://api.github.com";
-const PLATFORMS = ["N64","Xbox 360","Xbox One","Xbox","PS4","PS3","PS2","PS1","PSP","GameCube","Wii","Switch","Dreamcast","SNES","NES","Game Boy","GBA","DS","Outros"];
+const PLATFORMS = ["N64","Xbox Series X/S","Xbox 360","Xbox One","Xbox","PS4","PS3","PS2","PS1","PSP","GameCube","Wii","Switch","Dreamcast","SNES","NES","Game Boy","GBA","DS","Outros"];
 const TARGETS = ["Windows","Linux","macOS","Android","Switch","Portátil ARM64","Navegador"];
 // "Portado para" aceita várias plataformas: no catálogo vira texto "Windows, Switch"; vazio = só Windows.
 const KNOWN_TARGETS = new Map(TARGETS.map(t => [t.toLowerCase(), t]));
