@@ -454,7 +454,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_platform_guess(self):
         self.assertEqual(catalog.guess_platform("Recompilation of an N64 game"), "N64")
-        self.assertEqual(catalog.guess_platform("Xbox 360 static recompilation"), "Xbox 360")
+        self.assertEqual(catalog.guess_platform("Xbox 360 static recompilation"), "Xbox 360")\n        self.assertEqual(catalog.guess_platform("Xbox Series X native port"), "Xbox Series X/S")\n        self.assertEqual(catalog.guess_platform("Xbox Series S game"), "Xbox Series X/S")
         self.assertEqual(catalog.guess_platform("Wii port"), "Wii")
         self.assertEqual(catalog.guess_platform("algo"), "Outros")
         self.assertEqual(catalog.guess_platform("PS4 native port"), "PS4")
