@@ -240,7 +240,7 @@ class Finder(unittest.TestCase):
         self.assertIn("platforms = (11)", seen[0])
         self.assertNotIn("(video game)", seen[0])
 
-    def test_igdb_unknown_platform_has_no_filter(self):
+    def test_igdb_filters_xbox_series_xs(self):\n        seen = []\n        net = self._igdb_net([{"name": "Black", "cover": {"image_id": "ok"}}], seen)\n        finder = covers.CoverFinder(net, igdb_id="C", igdb_secret="S")\n        data, _ = finder.find(Entry("a/b", platform="Xbox Series X/S", cover_title="Black"))\n        self.assertEqual(data, PNG)\n        self.assertIn("platforms = (169)", seen[0])\n\n    def test_igdb_unknown_platform_has_no_filter(self):
         seen = []
         net = self._igdb_net([{"name": "Black", "cover": {"image_id": "ok"}}], seen)
         covers.CoverFinder(net, igdb_id="C", igdb_secret="S").find(Entry("a/b", platform="Outros", cover_title="Black"))
