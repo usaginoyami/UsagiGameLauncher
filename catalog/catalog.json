@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2027-01-01T01:41:13+00:00",
+  "updated": "2027-01-01T01:51:24+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -2410,7 +2410,7 @@
     },
     {
       "repo": "saltyboosack-blip/Spider-Man-2-PS2-Recomp",
-      "name": "Spider Man 2 PS 2 Recomp",
+      "name": "Spider-Man 2 PS 2 Recomp",
       "platform": "PS2",
       "description": "Open-source PS2 recompilation research checkpoint for Spider-Man 2 (USA), no rom included.",
       "cover": "covers/saltyboosack-blip_spider-man-2-ps2-recomp.jpg",
@@ -2509,7 +2509,7 @@
     },
     {
       "repo": "n64hub/super-mario-64-recomp",
-      "name": "super mario 64 recomp",
+      "name": "Super Mario 64 recomp",
       "platform": "N64",
       "target": "Windows, Linux",
       "description": "AI-written static recompilation of Super Mario 64 (N64, USA) for PC and the web. Bring your own ROM.",
