@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2027-01-01T01:51:24+00:00",
+  "updated": "2027-01-01T02:10:57+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -1558,14 +1558,6 @@
       "adult": false
     },
     {
-      "repo": "8AE/mnsg-anchor",
-      "name": "mnsg anchor",
-      "platform": "N64",
-      "description": "Multiplayer client mod for Mystical Ninja Starring Goemon: Recompiled.",
-      "added_at": "2026-12-06T14:54:39",
-      "adult": false
-    },
-    {
       "repo": "TeamGDB/Yakumo",
       "name": "Monster Hunter Portable 3rd HD Ver",
       "platform": "PSP",
@@ -1946,16 +1938,6 @@
       "adult": false
     },
     {
-      "repo": "theokyr/Project8Native",
-      "name": "Project 8Native",
-      "platform": "Xbox 360",
-      "description": "Native PC port of Tony Hawk's Project 8 (Xbox 360) by static recompilation.",
-      "homepage": "https://github.com/theokyr/Project8Native/releases/latest",
-      "cover": "covers/theokyr_project8native.png",
-      "added_at": "2026-12-06T14:54:21",
-      "adult": false
-    },
-    {
       "repo": "Nazatric/ProtoDroid",
       "name": "Prototype (Proto Droid)",
       "platform": "Windows",
@@ -2007,7 +1989,7 @@
     },
     {
       "repo": "TGP482/RDR-XBERecomp",
-      "name": "RDR XBERecomp",
+      "name": "Red Dead Revolve XBERecomp",
       "platform": "Xbox",
       "description": "An unofficial original Xbox version PC port of Red Dead Revolver via static recompilation.",
       "homepage": "https://discord.gg/8dAn4ZSsap",
@@ -2689,15 +2671,6 @@
       "adult": false
     },
     {
-      "repo": "almost-drowned-rat/THPS2X-Recompiled",
-      "name": "THPS 2X Recompiled",
-      "platform": "Xbox",
-      "description": "Static recompilation of Tony Hawk's Pro Skater 2X (Xbox, USA) to native PC code with a Vulkan renderer",
-      "cover": "covers/almost-drowned-rat_thps2x-recompiled.png",
-      "added_at": "2026-12-06T14:54:47",
-      "adult": false
-    },
-    {
       "repo": "NeilSeligmann/tsfp-recomp",
       "name": "TimeSplitters: Future Perfect",
       "platform": "Xbox",
@@ -2725,6 +2698,15 @@
       "adult": false
     },
     {
+      "repo": "almost-drowned-rat/THPS2X-Recompiled",
+      "name": "Tony Hawk's Pro Skater 2X Recompiled",
+      "platform": "Xbox",
+      "description": "Static recompilation of Tony Hawk's Pro Skater 2X (Xbox, USA) to native PC code with a Vulkan renderer",
+      "cover": "covers/almost-drowned-rat_thps2x-recompiled.png",
+      "added_at": "2026-12-06T14:54:47",
+      "adult": false
+    },
+    {
       "repo": "MaxLeiter/project-8-plus",
       "name": "Tony Hawk's Project 8",
       "platform": "PS3",
@@ -2742,6 +2724,16 @@
       "description": "Native PC port of Tony Hawk's Project 8 (Xbox 360) by static recompilation.",
       "homepage": "https://github.com/theokyr/Project8Recomp/releases/latest",
       "cover": "covers/theokyr_project8recomp.jpg",
+      "adult": false
+    },
+    {
+      "repo": "theokyr/Project8Native",
+      "name": "Tony Hawk's Project 8 Native",
+      "platform": "Xbox 360",
+      "description": "Native PC port of Tony Hawk's Project 8 (Xbox 360) by static recompilation.",
+      "homepage": "https://github.com/theokyr/Project8Native/releases/latest",
+      "cover": "covers/theokyr_project8native.png",
+      "added_at": "2026-12-06T14:54:21",
       "adult": false
     },
     {
