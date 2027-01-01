@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2027-01-01T01:25:13+00:00",
+  "updated": "2027-01-01T01:41:13+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -28,6 +28,16 @@
       "notes": "Requer a sua própria cópia do jogo. Em desenvolvimento.",
       "cover_title": "GoldenEye 007 (1997 video game)",
       "cover": "covers/kholdfuzion_goldenrecomp.jpg",
+      "adult": false
+    },
+    {
+      "repo": "ysrdevs/goldeneye-metal",
+      "name": "007 Goldeneye metal",
+      "platform": "Xbox 360",
+      "target": "macOS",
+      "description": "GoldenEye Metal is an experimental, source-only static recompilation project focused on a native Apple Silicon and Metal rendering path. This repository contains the runtime, toolchain, Metal backend, and game integration in one tree.",
+      "cover": "covers/ysrdevs_goldeneye-metal.jpg",
+      "added_at": "2026-11-07T13:37:49",
       "adult": false
     },
     {
@@ -75,7 +85,7 @@
     },
     {
       "repo": "saulob/alienation-pc",
-      "name": "alienation pc",
+      "name": "Alienation",
       "platform": "PS4",
       "description": "Alienation PS4 running natively on Windows and Linux/Steam Deck with Vulkan, 4K, True Ultrawide, high-refresh presentation, local and online co-op for up to 4 players",
       "cover": "covers/saulob_alienation-pc.png",
@@ -310,7 +320,7 @@
     },
     {
       "repo": "Spicywonda/castlevania-chronicles-recomp",
-      "name": "castlevania chronicles recomp",
+      "name": "Castlevania: chronicles recomp",
       "platform": "PS1",
       "target": "Windows, Linux",
       "description": "Experimental Castlevania Chronicles PS1 recompilation with RecompOne. macOS development, Windows build tooling, original disc required.",
@@ -476,15 +486,6 @@
       "adult": false
     },
     {
-      "repo": "novapowers0/DBZ-Budokai-3-HD-Collection",
-      "name": "DBZ Budokai 3 HD Collection",
-      "platform": "Xbox 360",
-      "description": "Recompilacion estatica (ReXGlue) de Dragon Ball Z: Budokai 3 HD Collection (Xbox 360) para Windows con launcher, sistema de mods y herramientas. No incluye datos del juego.",
-      "cover": "covers/novapowers0_dbz-budokai-3-hd-collection.png",
-      "added_at": "2026-11-07T13:31:41",
-      "adult": false
-    },
-    {
       "repo": "3dge7161/Jiggle-or-Physics",
       "name": "Dead or Alive (PS1)",
       "platform": "PS1",
@@ -620,6 +621,15 @@
       "adult": false
     },
     {
+      "repo": "gascarcella/dw2003recomp",
+      "name": "Digimon World 2003",
+      "platform": "PS1",
+      "target": "Windows, macOS",
+      "description": "PC Port of Digimon World 2003 (PS1, EU)",
+      "cover": "covers/gascarcella_dw2003recomp.jpg",
+      "adult": false
+    },
+    {
       "repo": "ArmDucks/DigimonWorld3-Recomp",
       "name": "Digimon World 3",
       "platform": "PS1",
@@ -665,6 +675,15 @@
       "target": "Windows, Linux",
       "description": "Static recompilation of Dragon Ball GT: Final Bout (PS1) for Windows and Linux. Translates MIPS code from your own disc into C, with GPU/GTE/SPU/MDEC/memory card emulated. Tool only; bring your own disc.",
       "cover": "covers/usaginoyami_dragon-ball-gt-final-bout-recomp.jpg",
+      "adult": false
+    },
+    {
+      "repo": "novapowers0/DBZ-Budokai-3-HD-Collection",
+      "name": "Dragon Ball Z Budokai 3 HD Collection",
+      "platform": "Xbox 360",
+      "description": "Recompilacion estatica (ReXGlue) de Dragon Ball Z: Budokai 3 HD Collection (Xbox 360) para Windows con launcher, sistema de mods y herramientas. No incluye datos del juego.",
+      "cover": "covers/novapowers0_dbz-budokai-3-hd-collection.png",
+      "added_at": "2026-11-07T13:31:41",
       "adult": false
     },
     {
@@ -726,7 +745,7 @@
     },
     {
       "repo": "MusicMonsterMod/duke-nukem-time-to-kill-recomp",
-      "name": "duke nukem time to kill recomp",
+      "name": "Duke Nukem time to kill recomp",
       "platform": "PS1",
       "target": "Linux",
       "description": "Duke Nukem: Time to Kill (PS1) statically recompiled to run natively on PC. Faithful Vanilla mode, plus an opt-in Modernized mode with WASD and mouse aim. No game data included.",
@@ -742,15 +761,6 @@
       "notes": "Requer a sua própria ROM do jogo.",
       "cover_title": "Duke Nukem: Zero Hour",
       "cover": "covers/sonicdcer_dnzhrecomp.jpg",
-      "adult": false
-    },
-    {
-      "repo": "gascarcella/dw2003recomp",
-      "name": "dw 2003recomp",
-      "platform": "PS1",
-      "target": "Windows, macOS",
-      "description": "PC Port of Digimon World 2003 (PS1, EU)",
-      "cover": "covers/gascarcella_dw2003recomp.jpg",
       "adult": false
     },
     {
@@ -896,7 +906,7 @@
     },
     {
       "repo": "goodshepherd23/Galerians-Recompiled",
-      "name": "Galerians Recompiled",
+      "name": "Galerians",
       "platform": "PS1",
       "target": "Windows, Linux, macOS",
       "description": "Native PC build of Galerians (PS1, USA) via the PSXRecomp static recompiler. Bring your own discs.",
@@ -952,7 +962,7 @@
     },
     {
       "repo": "YYOzcan/Tobiichi-Port",
-      "name": "God of War (PS2, outro port)",
+      "name": "God of War",
       "platform": "PS2",
       "target": "Windows, Linux",
       "description": "Port de God of War (PS2) para PC por recompilação estática.",
@@ -963,7 +973,7 @@
     },
     {
       "repo": "Waffle565/God-Of-War-Native-Port",
-      "name": "God of War (PS2)",
+      "name": "God of War",
       "platform": "PS2",
       "description": "Port nativo para PC de God of War (PS2, NTSC-U SCUS-97399): código recompilado para C++ e hardware do PS2 reimplementado.",
       "notes": "Requer a sua própria cópia do jogo.",
@@ -1000,7 +1010,7 @@
     },
     {
       "repo": "rigaz29/Ascension-R",
-      "name": "God of War Ascension (Ascension R)",
+      "name": "God of War Ascension",
       "platform": "PS3",
       "description": "God of War: Ascension PC port: an unofficial, native Windows port of the PS3 game by static recompilation, no emulator. No game files included: you build it from your own copy.",
       "homepage": "https://rigaz29.github.io/Ascension-R/",
@@ -1047,16 +1057,6 @@
       "description": "God of War Sons of Sparta Native on Windows",
       "cover": "covers/overkilllabs3_sos-ps5.jpg",
       "added_at": "2026-11-09T11:05:04",
-      "adult": false
-    },
-    {
-      "repo": "ysrdevs/goldeneye-metal",
-      "name": "goldeneye metal",
-      "platform": "Xbox 360",
-      "target": "macOS",
-      "description": "GoldenEye Metal is an experimental, source-only static recompilation project focused on a native Apple Silicon and Metal rendering path. This repository contains the runtime, toolchain, Metal backend, and game integration in one tree.",
-      "cover": "covers/ysrdevs_goldeneye-metal.jpg",
-      "added_at": "2026-11-07T13:37:49",
       "adult": false
     },
     {
@@ -1441,7 +1441,7 @@
     },
     {
       "repo": "bc160201983/medievil_2019_pc_port",
-      "name": "medievil 2019 pc port",
+      "name": "Medievil 2019 pc port",
       "platform": "PS4",
       "description": "MediEvil (PS4, CUSA11227) native PC port on the gow3_pc runtime: PKG install, up to 4K, launcher. No game files included.",
       "cover": "covers/bc160201983_medievil_2019_pc_port.jpg",
@@ -1450,7 +1450,7 @@
     },
     {
       "repo": "BevelTipDrip/medievil-dans-revival",
-      "name": "medievil dans revival",
+      "name": "Medievil dans revival",
       "platform": "PS4",
       "description": "This is a port for the 2019 MediEvil PS4 Remake for the PC & Steamdeck ( Linux / Windows ). The goal of this project is to optimize performance to the highest degree possible. The project can currently exceed 60 FPS on steam deck, and hold 60 in the heaviest areas. DLSS, custom Glyphs, Mouse input, HDR, native PC menus, and more.",
       "cover": "covers/beveltipdrip_medievil-dans-revival.jpg",
@@ -1480,8 +1480,17 @@
       "adult": false
     },
     {
+      "repo": "coccofresco/mgsone-recomp",
+      "name": "Metal Gear Solid one recomp",
+      "platform": "PS1",
+      "target": "Windows, Linux",
+      "description": "Midnight Ghost Stone: a native Metal Gear Solid PS1 recompilation with original-asset Vulkan presentation. Experimental alpha.",
+      "cover": "covers/coccofresco_mgsone-recomp.jpg",
+      "adult": false
+    },
+    {
       "repo": "AlmazProud/metal-slug-5-recomp",
-      "name": "metal slug 5 recomp",
+      "name": "Metal Slug 5 recomp",
       "platform": "Neo Geo",
       "description": "Native Windows port of Metal Slug 5 (Neo Geo) by static recompilation. Bring your own copy (MAME set).",
       "cover": "covers/almazproud_metal-slug-5-recomp.jpg",
@@ -1549,15 +1558,6 @@
       "adult": false
     },
     {
-      "repo": "coccofresco/mgsone-recomp",
-      "name": "mgsone recomp",
-      "platform": "PS1",
-      "target": "Windows, Linux",
-      "description": "Midnight Ghost Stone: a native Metal Gear Solid PS1 recompilation with original-asset Vulkan presentation. Experimental alpha.",
-      "cover": "covers/coccofresco_mgsone-recomp.jpg",
-      "adult": false
-    },
-    {
       "repo": "8AE/mnsg-anchor",
       "name": "mnsg anchor",
       "platform": "N64",
@@ -1592,7 +1592,6 @@
       "platform": "PSP",
       "description": "Static Recomp for Hot Shots Tennis Get a Grip, LittleBigPlanet, Star Wars Battlefront Elite Squadron and countless other PSP games. Works on Windows with plans for more platforms.",
       "homepage": "https://jstar269.github.io/Nakagawa-Recomp/",
-      "cover": "covers/jstar269_nakagawa-recomp.gif",
       "added_at": "2026-12-06T14:54:42",
       "adult": false
     },
@@ -1613,6 +1612,16 @@
       "description": "Native macOS (Apple Silicon / Intel) port of Need for Speed: Underground 2 at 60 FPS using DXVK Native and MoltenVK",
       "cover": "covers/daniiichan_need-for-speed-underground-2-macos.jpg",
       "added_at": "2026-11-17T11:12:16",
+      "adult": false
+    },
+    {
+      "repo": "andrlshk/nfshpr_nx2android",
+      "name": "Need for Speed: Hot Pursuit Remastered 2 android",
+      "platform": "Switch",
+      "target": "Android",
+      "description": "Native ARM64 Android port of Need for Speed: Hot Pursuit Remastered (Switch) with Vulkan renderer, 60 FPS, and AAudio.",
+      "cover": "covers/andrlshk_nfshpr_nx2android.jpg",
+      "added_at": "2026-12-13T13:10:51",
       "adult": false
     },
     {
@@ -1652,16 +1661,6 @@
       "description": "New Super Mario Bros. U: Native Port / Recompilation",
       "cover": "covers/nsmbu-recomp_nsmbu-recomp.jpg",
       "added_at": "2026-12-13T13:10:49",
-      "adult": false
-    },
-    {
-      "repo": "andrlshk/nfshpr_nx2android",
-      "name": "nfshpr nx 2android",
-      "platform": "Switch",
-      "target": "Android",
-      "description": "Native ARM64 Android port of Need for Speed: Hot Pursuit Remastered (Switch) with Vulkan renderer, 60 FPS, and AAudio.",
-      "cover": "covers/andrlshk_nfshpr_nx2android.jpg",
-      "added_at": "2026-12-13T13:10:51",
       "adult": false
     },
     {
@@ -2306,7 +2305,7 @@
     },
     {
       "repo": "teclilla18/sonic-riders-recomp",
-      "name": "sonic riders recomp",
+      "name": "Sonic Riders recomp",
       "platform": "GameCube",
       "description": "Native port of Sonic Riders (GameCube) for Windows, Linux / Steam Deck, Nintendo Switch, Switch 2 (experimental alpha), Android and iPhone / iPad. Built from your own disc image; no game data included.",
       "cover": "covers/teclilla18_sonic-riders-recomp.jpg",
@@ -2352,7 +2351,7 @@
     },
     {
       "repo": "Arzaroth/SoulCaliburIII_Recomp",
-      "name": "Soul Calibur III",
+      "name": "Soul Calibur 3",
       "platform": "PS2",
       "target": "Windows, Linux",
       "description": "Soulcalibur III (USA) static recompilation with PS2Recomp - configs, overrides, notes (no game data)",
@@ -2361,7 +2360,7 @@
     },
     {
       "repo": "TheBozos/SoulCaliburIII_Recomp",
-      "name": "Soul Calibur III Recomp",
+      "name": "Soul Calibur 3 Recomp",
       "platform": "PS2",
       "target": "Windows, Linux",
       "description": "Soulcalibur III (USA) static recompilation with PS2Recomp - configs, overrides, notes (no game data)",
@@ -2380,7 +2379,7 @@
     },
     {
       "repo": "n0madic/Soulcalibur2HD-recomp",
-      "name": "Soulcalibur 2HD recomp",
+      "name": "Soulcalibur 2 HD recomp",
       "platform": "PS3",
       "target": "Windows, Linux, macOS",
       "description": "Soulcalibur II HD native recompilation",
@@ -2389,7 +2388,7 @@
     },
     {
       "repo": "FluffyQuack/rexglue-SoulCaliburIV",
-      "name": "SoulCalibur IV",
+      "name": "SoulCalibur 4",
       "platform": "Xbox 360",
       "target": "Windows, Linux",
       "description": "SoulCalibur IV recompilado estaticamente com o ReXGlue SDK.",
@@ -2434,6 +2433,14 @@
       "adult": false
     },
     {
+      "repo": "GTTeancum/SpideyPS1recomp",
+      "name": "Spider-Man PS 1recomp",
+      "platform": "PS1",
+      "description": "Native recompilations of Neversoft's PlayStation Spider-Man games, built with RecompOne. Games are siloed; only the recompiler and runtime are shared.",
+      "cover": "covers/gtteancum_spideyps1recomp.png",
+      "adult": false
+    },
+    {
       "repo": "GenryTheFox0/Project-2099",
       "name": "Spider-Man: Edge of Time",
       "platform": "Xbox",
@@ -2441,14 +2448,6 @@
       "description": "Unofficial Windows recompilation of Spider-Man: Edge of Time with PC controls, settings, localization, achievements and mod support.",
       "homepage": "https://t.me/teamgenrythefox",
       "cover": "covers/genrythefox0_project-2099.jpg",
-      "adult": false
-    },
-    {
-      "repo": "GTTeancum/SpideyPS1recomp",
-      "name": "Spidey PS 1recomp",
-      "platform": "PS1",
-      "description": "Native recompilations of Neversoft's PlayStation Spider-Man games, built with RecompOne. Games are siloed; only the recompiler and runtime are shared.",
-      "cover": "covers/gtteancum_spideyps1recomp.png",
       "adult": false
     },
     {
@@ -2615,7 +2614,7 @@
     },
     {
       "repo": "MrPrinceYL/tekken3-recomp",
-      "name": "tekken 3 recomp",
+      "name": "Tekken 3 recomp",
       "platform": "PS1",
       "description": "Static recompilation of Tekken 3 (PS1) to Rust + Bevy. Bring your own disc.",
       "cover": "covers/mrprinceyl_tekken3-recomp.jpg",
@@ -2928,7 +2927,7 @@
     },
     {
       "repo": "Blizz127/xenogears-decomp-port",
-      "name": "xenogears",
+      "name": "Xenogears",
       "platform": "PS1",
       "target": "Linux",
       "description": "Xenogears Decomp and Port",
