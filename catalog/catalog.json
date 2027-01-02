@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2027-01-01T02:10:57+00:00",
+  "updated": "2027-01-02T02:57:03+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -1558,6 +1558,14 @@
       "adult": false
     },
     {
+      "repo": "MoAttic/MonkeyWars",
+      "name": "Monkey Wars",
+      "platform": "N64",
+      "description": "Turok: Rage Wars (1999) for the Nintendo 64, restored, modernized, and upscaled targeting Windows, Linux, and Android. Built from the decompilation.",
+      "added_at": "2027-01-02T02:35:18",
+      "adult": false
+    },
+    {
       "repo": "TeamGDB/Yakumo",
       "name": "Monster Hunter Portable 3rd HD Ver",
       "platform": "PSP",
@@ -2190,6 +2198,14 @@
       "adult": false
     },
     {
+      "repo": "TheBozos/Shinobido_WOTN_Recomp",
+      "name": "Shinobido WOTN Recomp",
+      "platform": "PS2",
+      "description": "Native PC port of Shinobido: Way of the Ninja (PS2, SCES-53931): static recompilation on BozoEngine",
+      "added_at": "2027-01-02T02:36:02",
+      "adult": false
+    },
+    {
       "repo": "tolotratlt/rival-schools-nekketsu-seishun-nikki-2-recomp",
       "name": "Shiritsu Justice Gakuen: Nekketsu Seishun Nikki 2",
       "platform": "PS1",
@@ -2737,6 +2753,15 @@
       "adult": false
     },
     {
+      "repo": "EmperorRK/TOTK-Unbound",
+      "name": "TOTK Unbound",
+      "platform": "Outros",
+      "description": "TOTK Unbound: unofficial PC port (recomp) of The Legend of Zelda: Tears of the Kingdom for Windows and Linux, with online co-op (beta), ray tracing, free camera, mods and ZGW support. Formerly TotK Recomp SLOPPY ADDITIONS. Bring your own game dump.",
+      "link": "https://github.com/EmperorRK/TOTK-Unbound/releases/latest",
+      "added_at": "2027-01-02T02:35:09",
+      "adult": false
+    },
+    {
       "repo": "12feihu/TwistedMetal2Recomp",
       "name": "Twisted Metal 2Recomp",
       "platform": "PS1",
@@ -2954,6 +2979,14 @@
       "description": "Native decompilation and recompilation of Yu-Gi-Oh! Forbidden Memories",
       "cover": "covers/unchiga_yu-gi-oh-forbidden-memories-recompiled.jpg",
       "added_at": "2026-11-07T13:08:30",
+      "adult": false
+    },
+    {
+      "repo": "TheBozos/YuGiOh_The_Duelists_Of_The_Roses_Recomp",
+      "name": "Yu Gi Oh The Duelists Of The Roses Recomp",
+      "platform": "PS2",
+      "description": "Native PC port of Yu-Gi-Oh! The Duelists of the Roses (PS2, SLUS-20515), statically recompiled on BozoEngine: no PS2 emulation, built from your own disc (no game data)",
+      "added_at": "2027-01-02T02:34:10",
       "adult": false
     },
     {
