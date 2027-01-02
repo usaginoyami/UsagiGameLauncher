@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2027-01-02T02:57:03+00:00",
+  "updated": "2027-01-02T03:25:39+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -278,6 +278,14 @@
       "notes": "Requer a sua própria ROM do jogo.",
       "cover_title": "Bomberman Hero",
       "cover": "covers/revosucks_bmherorecomp.jpg",
+      "adult": false
+    },
+    {
+      "repo": "Thealzaimer/bowsers-fury-recomp",
+      "name": "bowsers fury recomp",
+      "platform": "Outros",
+      "description": "Unofficial static recompilation of Super Mario 3D World + Bowser's Fury for Windows. No game files: you build it from your own copy.",
+      "added_at": "2027-01-02T03:25:33",
       "adult": false
     },
     {
@@ -1163,6 +1171,16 @@
       "description": "Native C++20 PC recompilation of Grand Theft Auto: Chinatown Wars PSP Europe ULES-01347 v1.01 for Windows x64. Private playable milestone; optimization and campaign validation in progress. Rust implementation archived.",
       "homepage": "https://benji-paname.github.io/regta-chinatown-wars-psp-recompilation/",
       "cover": "covers/benji-paname_regta-chinatown-wars-psp-recompilation.jpg",
+      "adult": false
+    },
+    {
+      "repo": "Carlitack/gta4-crossplatform-online-mobile",
+      "name": "gta4 crossplatform online mobile",
+      "platform": "Xbox 360",
+      "target": "Android",
+      "description": "GTA IV (Xbox 360) recompiled natively for iPhone, iPad, Android and PC, with the original multiplayer between all of them. No game files included.",
+      "cover": "covers/carlitack_gta4-crossplatform-online-mobile.jpg",
+      "added_at": "2027-01-02T03:25:03",
       "adult": false
     },
     {
