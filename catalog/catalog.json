@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2027-01-01T02:10:57+00:00",
+  "updated": "2027-01-02T02:39:24+00:00",
   "games": [
     {
       "repo": "CaiusCodes/GoldenEye-007-XBLA-PC-Recomp",
@@ -3199,6 +3199,15 @@
       "description": "Wind Waker HD (Wii U) static recompilation for Nintendo Switch, deko3d renderer. Requires your own game dump.",
       "homepage": "https://github.com/centollOS/SwitchWakerHD/releases",
       "cover": "covers/centollos_switchwakerhd.jpg",
+      "adult": false
+    },
+    {
+      "repo": "ext/zz-teste-diagn-stico",
+      "name": "ZZ Teste diagnóstico",
+      "platform": "Outros",
+      "target": "Windows, ZZInvalido",
+      "link": "https://example.com/teste-diagnostico",
+      "added_at": "2027-01-02T02:39:12",
       "adult": false
     }
   ]
